@@ -37,9 +37,21 @@ training/                 # Python 训练工程
 前置环境：Node.js 22+、pnpm 10+。项目使用 pnpm workspace，不要在子目录单独初始化另一套包管理器。
 
 ```powershell
+# Windows 用户可先把 pnpm 的依赖 store 和元数据缓存放到 D 盘；路径按本机磁盘调整。
+pnpm config set store-dir D:\\pnpm-store
+pnpm config set cache-dir D:\\pnpm-cache
+
 pnpm install
 pnpm dev
 ```
+
+如果安装时遇到镜像连接重置，可只对本次安装切换 npm 官方源：
+
+```powershell
+pnpm install --registry=https://registry.npmjs.org
+```
+
+`store-dir` 和 `cache-dir` 是 pnpm 的全局配置，不会把个人机器路径提交到仓库；`pnpm-lock.yaml` 用于固定依赖版本，正常情况下应使用 `pnpm install --frozen-lockfile` 安装。
 
 - Web：`http://localhost:5173`
 - API：`http://localhost:3001/api/v1/health`
