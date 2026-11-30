@@ -12,8 +12,9 @@ description: Use for every fish repository task that creates or changes an Issue
 1. 先创建或更新 Issue，写背景、目标/非目标、影响模块、验收条件、依赖和风险。
 2. 从目标基线分支创建个人分支；clone 官方仓库或 fork 后都不能直接推送 `main`。
 3. 为本次工作创建 `docs/reports/YYYY-MM-DD-姓名-工作内容/工作报告.md`。
-4. 使用 Conventional Commit，PR 关联 Issue，写验证命令和结果。
-5. 邀请对应模块成员 Review；由仓库维护者合并 `main`，验证后关闭 Issue。
+4. 工作报告必须附验证截图：PNG 优先，与 `工作报告.md` 放在同一个工作目录；没有现成截图时提醒维护者或让 Agent 协助截图。
+5. 使用 Conventional Commit，PR 关联 Issue，写验证命令和结果，并在 PR 中列出截图路径。
+6. 邀请对应模块成员 Review；由仓库维护者合并 `main`，验证后关闭 Issue。
 
 ## 分支基线（模型组）
 
@@ -43,6 +44,7 @@ docs/125-api-contract
 - 直接推送 `main` 或把多人工作混在一个分支。
 - 提交密码、Token、SSH 私钥、用户视频、数据集压缩包或模型权重。
 - 没有实验编号、数据集版本或命令结果就声称模型/功能已验证。
+- 截图上传前必须遮挡密码、Token、私钥、用户隐私、签名 URL 和内部地址；不能为了截图提交敏感信息。
 - 用外部文档平台替代本仓库的需求、设计、实验和工作报告。
 
 详细规则和模板：`docs/team/project-governance.md`、`docs/reports/README.md`、`.github/`。
