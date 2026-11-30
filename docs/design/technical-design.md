@@ -12,19 +12,30 @@
 
 ### 1.1 架构决策
 
-采用三部分服务：
+采用三部分核心服务，业务应用层统一使用 TypeScript；模型训练和 GPU 推理保留 Python：
 
 1. TypeScript 前端：只调用业务后端，负责页面和任务状态展示。
-2. Spring Boot 后端：负责账号、权限、视频资产、分析任务、报告和管理员能力。
+2. TypeScript 业务后端：建议 NestJS/Fastify，负责账号、权限、视频资产、分析任务、报告和管理员能力。
 3. Python 模型服务：负责视频解码、检测/分割、跟踪、健康状态推断、结构化结果和带叠加视频。
 
 选择独立模型服务的原因是模型训练和推理依赖 Python、CUDA、PyTorch 等运行环境，模型成员需要高频替换权重和预处理策略；前后端不应随着每次模型实验重新发布。
 
-### 1.2 本期处理方式
+如果后续确实需要自然语言报告解读、问答或 Agent 工作流，增加独立的 Java 21 + Spring Boot + Spring AI `agent-service`。它只通过版本化 HTTP/事件契约调用 TypeScript 后端，不直接访问数据库、GPU Worker 或用户文件；首版不引入 Agent。
+
+### 1.2 技术栈边界
+
+- `apps/web`：React + Vite + TypeScript。
+- `apps/api`：NestJS/Fastify + TypeScript。
+- `packages/contracts`：前端、业务 API、模型结果共享类型和 schema。
+- `services/model-service`：Python 3.10 + PyTorch/Ultralytics + FFmpeg/OpenCV。
+- `services/agent-service`：可选 Java 21 + Spring Boot + Spring AI。
+- `training`：AutoDL 上的 Python 训练工程。
+
+### 1.3 本期处理方式
 
 第一期使用“上传完整视频 → 后台异步处理 → 播放带标注结果视频”的方式。处理期间前端显示进度。后续如果需要边处理边观看，再把结果视频替换为按时间切片的 HLS/MP4 片段，前端接口不变。
 
-### 1.3 关键限制
+### 1.4 关键限制
 
 - 未标定的单目视频不能可靠地得到厘米等真实尺寸；系统默认输出像素面积、像素长度或相对大小。
 - 健康状态和死鱼标记属于模型推断，页面必须显示置信度和人工复核提示。
@@ -35,7 +46,7 @@
 ```mermaid
 flowchart TD
     U[用户] --> F[TypeScript 前端]
-    F --> B[Spring Boot 业务后端]
+    F --> B[TypeScript 业务后端]
     B --> S[(对象存储)]
     B --> D[(业务数据库)]
     B --> Q[任务队列/任务表]
@@ -67,7 +78,7 @@ flowchart TD
 
 前端技术建议：React + Vite + TypeScript；请求层使用统一 API client 和 TanStack Query；页面状态和上传状态分开管理。若用户提供视觉参考网站，先按 `web-craft-skill` 的“来源判定 → 基线 → 定点改造 → 运行时验收”执行，不凭空重写参考页面。
 
-### 3.2 Spring Boot 后端模块
+### 3.2 TypeScript 业务后端模块
 
 - `auth`：用户、角色、登录态和权限。
 - `asset`：视频文件元信息、对象存储适配、下载权限。
@@ -77,7 +88,7 @@ flowchart TD
 - `admin`：管理员查询和运维操作。
 - `integration`：与 Python 模型服务的 HTTP/任务协议。
 
-后端不解析模型权重，不把 Python 训练代码复制到 Java 工程。
+后端不解析模型权重，不把 Python 训练代码复制到 TypeScript 工程。若启用 Agent，Agent 作为独立服务接入，不改变核心业务后端边界。
 
 ### 3.3 Python 模型服务模块
 
@@ -228,7 +239,7 @@ flowchart TD
 #### 代码改造点
 
 - 前端：路由、上传组件、任务查询 hook、统一错误提示。
-- 后端：`AuthController`、`VideoController`、`AnalysisJobController`、DTO、权限注解、任务状态枚举。
+- 后端：`AuthModule`、`VideoController`、`AnalysisJobController`、DTO/schema、权限 guard、任务状态枚举。
 - 集成：对象存储适配、模型服务客户端、超时和重试配置。
 
 #### DB 变动
@@ -368,7 +379,7 @@ flowchart TD
 
 #### 代码改造点
 
-- Spring Boot：模型服务客户端、回调控制器、状态机和超时策略。
+- TypeScript API：模型服务客户端、回调控制器、状态机和超时策略。
 - Python：请求 schema、队列执行器、模型适配器、视频写出和结果 schema。
 - 约束：模型服务接口只暴露推理，不暴露训练命令和服务器文件系统路径。
 

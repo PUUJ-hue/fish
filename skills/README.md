@@ -1,26 +1,36 @@
 # Fish 团队共享 Skills
 
-这些 skills 是仓库内的团队工作说明，适合复制到团队成员的 Codex skills 目录后使用。它们只描述项目约束和操作顺序，不包含业务实现代码。
+这些 skills 是仓库内的团队工作说明。按角色分层加载，不要把所有 skill 一次性加载。
 
-推荐加载顺序：先加载 `fish-project-governance`，再加载与当前任务直接相关的模块 skill；需求、设计和工作报告继续写入本仓库，不在外部文档平台另建一份。
+## 加载规则
 
-| Skill | 适用场景 |
-|---|---|
-| `fish-project-governance` | 分支、Issue、PR、成员迁入迁出、数据安全和发布记录 |
-| `fish-frontend` | TypeScript 前端页面、API client、视频播放器和报告页面 |
-| `fish-backend` | Spring Boot 账号、上传、任务、报告、管理员接口 |
-| `fish-video-analysis` | Python 推理服务、模型协议、视频叠加和结果口径 |
-| `fish-model-training` | AutoDL、Conda Python 3.10、baseline、实验和水下增强 |
-| `fish-dataset-curation` | 死鱼/活鱼数据集选择、采集、标注、版本和质量检查 |
-| `fish-release-testing` | 联调、固定样例视频验收、部署、回滚和发布检查 |
+### 所有人必加载
+
+- `required/fish-project-governance`：Issue、分支、Commit、PR、Review、报告和仓库安全。
+- `required/fish-documentation`：需求、设计、接口、实验记录和工作报告的写法与目录。
+
+### 模型成员加载
+
+- `deep-learning/fish-deep-learning`：数据集、死鱼标签、AutoDL、训练、增强、评估、推理契约和结果视频。
+
+潘宇恒、姜瀚镇、刘浩洋只需要“所有人必加载”加“模型成员加载”三项，不需要加载前端、后端、测试或部署 skill。
+
+### 程鹏炜加载
+
+- `owner-only/fish-frontend`：TypeScript 页面、上传、播放器和报告展示。
+- `owner-only/fish-backend`：TypeScript API、权限、任务、报告和模型服务集成。
+- `owner-only/fish-testing-deployment`：联调、固定样例、部署、监控、回滚和发布验收。
+
+业务应用层统一 TypeScript；训练和 GPU 推理保留 Python。只有需要 Agent 时，才单独创建 Java Spring AI 服务。
 
 ## 安装建议
 
-将所需 skill 目录复制到宿主的 skills 目录，并保持目录名与 `SKILL.md` 的 `name` 一致。团队可以先安装 `fish-project-governance`，再按承担的模块安装其他 skill。完整的 Fork/clone、个人分支、Issue、报告和 PR 流程见仓库根目录 [README.md](../README.md)。
+将所需 skill 目录复制到宿主的 skills 目录，并保持目录名与 `SKILL.md` 的 `name` 一致。完整的 Fork/clone、个人分支、Issue、报告和 PR 流程见仓库根目录 [README.md](../README.md)。
 
 ## 共同约束
 
 - 需求、设计、接口 schema 或实验记录发生变化时，先更新文档再写实现。
+- 所有人先加载两个 required skill；模型成员再加载 `fish-deep-learning`；程鹏炜才加载 owner-only skill。
 - 每项持续工作都在 `docs/reports/YYYY-MM-DD-姓名-工作内容/` 建立工作报告目录。
 - fork 或 clone 后都从个人分支提交，Issue 负责记录问题，PR 负责审查和合并，不能直接推送主分支。
 - 任何外部写操作（推送、发布、切换默认模型、删除数据）必须在任务范围内，并在 PR 或 Issue 中留下证据。

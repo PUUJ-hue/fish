@@ -14,12 +14,23 @@
 
 ## 当前范围
 
-- 前端：TypeScript Web 应用，负责账号、视频上传、任务进度、标注视频播放和报告展示。
-- 后端：Spring Boot 业务服务，负责身份、权限、视频资产、分析任务和报告查询。
+- 业务应用：TypeScript monorepo；Web 前端和业务 API、任务编排、共享类型统一使用 TypeScript。
+- Agent（可选）：只有需要自然语言报告解读、问答或流程编排时，才增加独立 Java 21 + Spring Boot + Spring AI 服务。
 - 模型：独立 Python 推理服务，负责检测/分割、跟踪、健康状态判定和带标注视频生成。
-- 训练：AutoDL + Conda + Python 3.10，三位模型成员按照实验记录规范维护数据集、参数和模型版本。
+- 训练：AutoDL + Conda + Python 3.10；深度学习训练和 GPU 推理保留 Python，不强行改成 TypeScript。
 
 本仓库第一阶段只维护需求、设计、协作规范和 skills，不包含业务实现代码。
+
+建议的后续目录：
+
+```text
+apps/web/                 # React + Vite + TypeScript
+apps/api/                 # NestJS/Fastify + TypeScript
+packages/contracts/       # 前后端/模型契约
+services/model-service/   # Python + PyTorch GPU 推理
+services/agent-service/   # 可选：Java + Spring AI
+training/                 # Python 训练工程
+```
 
 ## 新成员使用方式
 
@@ -46,24 +57,28 @@ git remote add upstream https://github.com/cheng180/fish.git
 
 ### 2. 加载对应 skill
 
-先加载 `fish-project-governance`，再按工作内容加载一个或多个模块 skill：
+所有成员固定加载两个 required skill：`fish-project-governance` 和 `fish-documentation`。之后只加载自己负责的模块 skill；不要把所有 skill 一次性加载。
 
 | 工作内容 | 加载 skill | 主要文档 |
 |---|---|---|
-| 需求、Issue、分支、PR、报告 | `fish-project-governance` | `docs/team/project-governance.md`、`docs/reports/README.md` |
-| TypeScript 页面、上传、播放器、报告展示 | `fish-frontend` | `docs/requirements/product-requirements.md`、`docs/design/technical-design.md` |
-| Spring Boot API、权限、任务、报告 | `fish-backend` | `docs/design/technical-design.md` |
-| Python 推理、检测/分割、跟踪、叠加视频 | `fish-video-analysis` | `docs/design/technical-design.md` |
-| AutoDL、数据集、训练、增强、模型评估 | `fish-model-training` + `fish-dataset-curation` | `docs/datasets/`、`docs/model/` |
-| 联调、固定样例、部署、回滚 | `fish-release-testing` | `docs/requirements/product-requirements.md`、`docs/team/project-governance.md` |
+| 所有人：Issue、分支、PR、报告 | `required/fish-project-governance` + `required/fish-documentation` | `docs/team/`、`docs/reports/` |
+| 潘宇恒、姜瀚镇、刘浩洋：数据集、训练、推理和模型交付 | `deep-learning/fish-deep-learning` | `docs/datasets/`、`docs/model/`、`docs/design/` |
+| 程鹏炜：TypeScript 页面 | `owner-only/fish-frontend` | `docs/requirements/`、`docs/design/` |
+| 程鹏炜：TypeScript API 和任务编排 | `owner-only/fish-backend` | `docs/design/` |
+| 程鹏炜：测试、部署和发布 | `owner-only/fish-testing-deployment` | `docs/requirements/`、`docs/team/` |
 
 如果宿主不会自动发现仓库内的 skill，可将对应目录复制到本机 Agent Skills 根目录。Windows PowerShell 示例：
 
 ```powershell
 $skillRoot = Join-Path $env:USERPROFILE '.codex\skills'
 New-Item -ItemType Directory -Force $skillRoot | Out-Null
-Copy-Item .\skills\fish-project-governance $skillRoot -Recurse -Force
-Copy-Item .\skills\fish-backend $skillRoot -Recurse -Force
+Copy-Item .\skills\required\fish-project-governance $skillRoot -Recurse -Force
+Copy-Item .\skills\required\fish-documentation $skillRoot -Recurse -Force
+Copy-Item .\skills\deep-learning\fish-deep-learning $skillRoot -Recurse -Force
+# 程鹏炜按任务额外复制 owner-only 下的 skill，不要求模型成员复制
+# Copy-Item .\skills\owner-only\fish-frontend $skillRoot -Recurse -Force
+# Copy-Item .\skills\owner-only\fish-backend $skillRoot -Recurse -Force
+# Copy-Item .\skills\owner-only\fish-testing-deployment $skillRoot -Recurse -Force
 ```
 
 只复制当前工作需要的 skill；skill 更新后重新从仓库同步，不在本机私自维护另一份规则。

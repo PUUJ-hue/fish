@@ -16,14 +16,27 @@
 ```text
 fish/
 ├─ docs/                         # 需求、设计、协作和实验记录
-├─ skills/                       # 团队共享 Codex skills
+├─ skills/
+│  ├─ required/                  # 所有人必加载：团队规范、文档规范
+│  ├─ deep-learning/             # 模型成员加载
+│  └─ owner-only/                # 程鹏炜负责的前端、后端、测试部署
 ├─ .github/                      # Issue / PR 模板
 ├─ frontend/                     # 后续创建：TypeScript 前端
-├─ backend/                      # 后续创建：Spring Boot 后端
-└─ model-service/                # 后续创建：Python 推理服务
+├─ backend/                      # 后续创建：TypeScript API
+├─ model-service/                # 后续创建：Python 推理服务
+└─ agent-service/                # 可选：Java Spring AI Agent
 ```
 
 业务代码尚未创建前，只提交文档、模板和规范；新增代码目录必须在对应实现 PR 中一起说明启动命令和测试命令。
+
+业务应用层统一 TypeScript；训练和 GPU 推理保留 Python。只有明确需要自然语言报告解读或 Agent 工作流时，才增加独立 Java Spring AI 服务。
+
+## 3.1 Skill 加载规则
+
+- 所有人：`skills/required/fish-project-governance` + `skills/required/fish-documentation`。
+- 潘宇恒、姜瀚镇、刘浩洋：再加载 `skills/deep-learning/fish-deep-learning`。
+- 程鹏炜：按任务加载 `skills/owner-only/fish-frontend`、`fish-backend` 或 `fish-testing-deployment`。
+- 不要求模型成员加载前端、后端、测试或部署 skill。
 
 ## 3. 分支规范
 
