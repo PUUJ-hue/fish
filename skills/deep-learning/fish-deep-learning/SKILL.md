@@ -1,0 +1,36 @@
+---
+name: fish-deep-learning
+description: Use for fish dataset selection, dead-fish labels, AutoDL training, baseline experiments, underwater augmentation, model evaluation, inference contracts, tracking, or annotated-video generation.
+---
+
+# Fish 深度学习模块（模型成员加载）
+
+模型成员只需要在必加载的团队规范和文档规范之外加载本 skill，不需要加载前端、后端、测试或部署 skill。
+
+## 数据集和标签
+
+- 优先评估带活鱼/死鱼标签的 RAS-MortDB；UAV 死鱼数据只能作为补充；水下池塘数据主要用于活鱼/水下场景补充。
+- 团队自采视频是最终验证和测试的核心来源。
+- 标签至少区分 `LIVE`、`SUSPECTED_DEAD`、`UNCERTAIN`；静止、遮挡或跟踪丢失不能直接标成死亡。
+- 按视频、池塘或拍摄批次切分 train/val/test，防止相邻帧泄漏。
+- 数据下载、清洗、标注和升级都要登记版本、许可证、哈希、统计和工作报告。
+
+## AutoDL 实验
+
+1. 使用 Conda `fish-py310`、Python 3.10，记录 GPU、CUDA、PyTorch 和依赖版本。
+2. 先建立固定 seed、数据集版本、评估脚本、输入尺寸和样例视频的 baseline。
+3. 依次实验学习率、epoch、batch size、weight decay、image size 等超参数。
+4. 再实验 EMA、Cosine 退火、warmup、CutMix、MixUp 和水下颜色/浑浊/反光增强。
+5. 最后再评估模型结构、融合和导出；每次只改变一个主要变量。
+6. 记录检测/分割指标、死鱼误报漏报、场景分层结果、推理速度、显存、权重哈希和固定视频。
+
+## 推理交付
+
+- 模型训练和 GPU 推理保留 Python/PyTorch 环境；业务 API、任务编排和前端使用 TypeScript。
+- 结果契约包含 `schemaVersion`、`jobId`、`attemptId`、`timestampMs`、类别、置信度、坐标、`trackId`、健康状态和大小单位。
+- 可变帧率视频使用媒体真实时间戳；不能只用 `frameIndex / fps`。
+- 没有标定时只能输出像素或相对大小；不能输出厘米或真实体积。
+- 标注视频中的疑似死鱼必须使用独立颜色并带“疑似/待复核”文案。
+- 推理输出按任务和 attempt 独立保存，不覆盖历史结果。
+
+详细内容：`docs/datasets/`、`docs/model/`、`docs/design/technical-design.md`。

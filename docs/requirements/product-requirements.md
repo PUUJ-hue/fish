@@ -152,3 +152,10 @@
 - 视频最大大小、最长时长和允许的并发任务数。
 - 是否需要用户下载原始视频、结果视频和报告 JSON。
 - 首批部署环境是单机 Docker Compose，还是后续直接上 Kubernetes。
+
+## 10. 技术形态约束
+
+- 业务应用层统一使用 TypeScript：前端、业务 API、任务编排、视频处理编排和共享接口类型放在同一套 TypeScript 工程体系中。
+- 深度学习训练和 GPU 推理保留 Python 3.10 + PyTorch/Ultralytics，因为 AutoDL、训练脚本和 CUDA 生态以 Python 为主；这不属于业务应用层混用语言。
+- 只有在明确需要自然语言报告解读、问答或 Agent 工作流时，才增加独立的 Java 21 + Spring Boot + Spring AI `agent-service`。Agent 通过版本化 API/事件调用 TypeScript 后端，不直接访问数据库、GPU Worker 或用户文件。
+- 首版不引入 Agent；先完成上传、分析、标注视频和报告，再根据真实使用场景决定是否增加。
