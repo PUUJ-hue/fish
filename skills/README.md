@@ -2,6 +2,8 @@
 
 这些 skills 是仓库内的团队工作说明，适合复制到团队成员的 Codex skills 目录后使用。它们只描述项目约束和操作顺序，不包含业务实现代码。
 
+推荐加载顺序：先加载 `fish-project-governance`，再加载与当前任务直接相关的模块 skill；需求、设计和工作报告继续写入本仓库，不在外部文档平台另建一份。
+
 | Skill | 适用场景 |
 |---|---|
 | `fish-project-governance` | 分支、Issue、PR、成员迁入迁出、数据安全和发布记录 |
@@ -14,7 +16,7 @@
 
 ## 安装建议
 
-将所需 skill 目录复制到宿主的 skills 目录，并保持目录名与 `SKILL.md` 的 `name` 一致。团队可以先安装 `fish-project-governance`，再按承担的模块安装其他 skill。
+将所需 skill 目录复制到宿主的 skills 目录，并保持目录名与 `SKILL.md` 的 `name` 一致。团队可以先安装 `fish-project-governance`，再按承担的模块安装其他 skill。完整的 Fork/clone、个人分支、Issue、报告和 PR 流程见仓库根目录 [README.md](../README.md)。
 
 ## 共同约束
 
