@@ -31,6 +31,7 @@
 
 - 需求、设计、接口 schema 或实验记录发生变化时，先更新文档再写实现。
 - 所有人先加载两个 required skill；模型成员再加载 `fish-deep-learning`；程鹏炜才加载 owner-only skill。
+- **模型组三人（潘宇恒、姜瀚镇、刘浩洋）的分支从 `model/framework` 开，不从 `main` 开**；其他模块仍从 `main` 开。
 - 每项持续工作都在 `docs/reports/YYYY-MM-DD-姓名-工作内容/` 建立工作报告目录。
 - fork 或 clone 后都从个人分支提交，Issue 负责记录问题，PR 负责审查和合并，不能直接推送主分支。
 - 任何外部写操作（推送、发布、切换默认模型、删除数据）必须在任务范围内，并在 PR 或 Issue 中留下证据。

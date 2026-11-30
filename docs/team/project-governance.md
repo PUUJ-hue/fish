@@ -41,6 +41,7 @@ fish/
 ## 3. 分支规范
 
 - `main`：可交付分支，禁止直接推送。
+- `model/framework`：模型组集成分支。潘宇恒、姜瀚镇、刘浩洋 的改动一律从这里开分支，不从 `main` 开；该分支由模型负责人维护，定期从 `main` 同步，合并顺序是个人分支 → `model/framework` → `main`。
 - `develop`：集成分支；如果团队暂时不维护长期集成分支，则所有 PR 直接合并到 `main`，但必须保留 PR 审查。
 - `feat/<scope>-<short-name>`：新功能，例如 `feat/video-analysis-page`。
 - `fix/<scope>-<short-name>`：缺陷修复。
