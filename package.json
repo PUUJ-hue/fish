@@ -1,0 +1,22 @@
+{
+  "name": "fish-farm-video-intelligence",
+  "private": true,
+  "packageManager": "pnpm@10.34.5",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @fish/api --filter @fish/web dev",
+    "dev:api": "pnpm --filter @fish/api dev",
+    "dev:web": "pnpm --filter @fish/web dev",
+    "test": "pnpm test:contracts && pnpm test:api && pnpm test:web",
+    "test:contracts": "pnpm --filter @fish/contracts test",
+    "test:api": "pnpm --filter @fish/api test",
+    "test:web": "pnpm --filter @fish/web test",
+    "typecheck": "pnpm typecheck:contracts && pnpm build:contracts && pnpm typecheck:api && pnpm typecheck:web",
+    "typecheck:contracts": "pnpm --filter @fish/contracts typecheck",
+    "typecheck:api": "pnpm --filter @fish/api typecheck",
+    "typecheck:web": "pnpm --filter @fish/web typecheck",
+    "build": "pnpm build:contracts && pnpm build:api && pnpm build:web",
+    "build:contracts": "pnpm --filter @fish/contracts build",
+    "build:api": "pnpm --filter @fish/api build",
+    "build:web": "pnpm --filter @fish/web build"
+  }
+}
