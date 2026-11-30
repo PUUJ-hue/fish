@@ -1,0 +1,34 @@
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*密码*
+
+# Python and model artifacts
+__pycache__/
+.pytest_cache/
+.conda/
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Large media and generated outputs
+*.mp4
+*.mov
+*.avi
+*.mkv
+artifacts/
+outputs/
+uploads/
+results/
+
+# Frontend/backend build outputs
+node_modules/
+dist/
+build/
+target/
+.idea/
+.vscode/
