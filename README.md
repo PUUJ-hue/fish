@@ -109,7 +109,7 @@ Copy-Item .\skills\deep-learning\fish-deep-learning $skillRoot -Recurse -Force
 ### 3. 标准工作流程
 
 1. 先创建 Issue：写清背景、目标/非目标、影响模块、验收条件、依赖和风险。
-2. 从最新 `main` 创建个人分支，例如 `feat/123-video-upload`、`model/124-dead-fish-baseline`、`docs/125-dataset-report`。
+2. 个人分支从对应基线创建：模型组三人（潘宇恒、姜瀚镇、刘浩洋）从 `model/framework` 开，其他模块从 `main` 开。示例：`feat/123-video-upload`、`model/exp-001-ras-mortdb`、`docs/125-dataset-report`。
 3. 按工作起始日期、姓名和工作内容创建报告目录：
 
    ```text

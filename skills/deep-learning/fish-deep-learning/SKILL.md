@@ -7,6 +7,17 @@ description: Use for fish dataset selection, dead-fish labels, AutoDL training, 
 
 模型成员只需要在必加载的团队规范和文档规范之外加载本 skill，不需要加载前端、后端、测试或部署 skill。
 
+## 分支怎么开
+
+本组三人（潘宇恒、姜瀚镇、刘浩洋）的改动**从 `model/framework` 开分支，不从 `main` 开**。
+
+- `model/framework` 是模型组共享基线：训练框架、数据契约、评估口径都在这条线上。
+- 个人分支命名：`model/exp-00X-短名`（实验）、`docs/短名`（数据与报告）、`fix/短名`（缺陷）。
+- 合并顺序：个人分支 → `model/framework`（模型组内评审）→ 由仓库维护者合并 `main`。
+- 要改共享基线本身，就在 `model/framework` 上提交，并在 PR 里说明影响。
+
+完整规则见 `required/fish-project-governance`。
+
 ## 数据集和标签
 
 - 优先评估带活鱼/死鱼标签的 RAS-MortDB；UAV 死鱼数据只能作为补充；水下池塘数据主要用于活鱼/水下场景补充。
