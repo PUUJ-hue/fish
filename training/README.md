@@ -88,6 +88,16 @@ python training/scripts/export.py --config training/configs/baseline.yaml `
 
 `configs/smoke.yaml` 是极小配置，用于在 CPU 上验证整条链路能跑通，结果不能写进实验结论。
 
+## 数据下载
+
+Zenodo 等站点对单连接限速、对共享出口 IP 可能直接 403。`scripts/fast_download.py` 用多连接分段下载绕过单连接限速，已存在的分片会跳过，可重复运行续传：
+
+```powershell
+python training/scripts/fast_download.py <url> <out_path> <total_bytes> [workers] [chunk_mb]
+```
+
+下完必须核对发布方给出的 md5/sha256，核对不过就不要进训练。
+
 ## 单元测试
 
 ```powershell
