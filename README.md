@@ -125,11 +125,14 @@ Copy-Item .\skills\deep-learning\fish-deep-learning $skillRoot -Recurse -Force
 3. 按工作起始日期、姓名和工作内容创建报告目录：
 
    ```text
-   docs/reports/YYYY-MM-DD-姓名-工作内容/工作报告.md
+   docs/reports/YYYY-MM-DD-姓名-工作内容/
+   ├─ 工作报告.md
+   ├─ evidence-01-页面或命令.png
+   └─ evidence-02-结果或日志.png
    ```
 
 4. 加载对应 skill，按需求/设计文档中的接口和验收标准工作。
-5. 本地验证并把命令、结果、截图/视频、模型版本或数据集版本写入报告和 PR。
+5. 本地验证并把命令、结果、PNG 截图/视频、模型版本或数据集版本写入报告和 PR。截图和 `工作报告.md` 必须放在同级目录；没有截图工具时可以让 Agent 协助截图，提交前由维护者检查并清理敏感信息。
 6. 推送个人分支，创建 PR，关联 Issue，邀请对应模块成员 Review。
 7. 修复 Review 意见；由仓库维护者合并到 `main`，验证完成后再关闭 Issue。
 
