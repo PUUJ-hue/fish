@@ -130,6 +130,28 @@
 
 按「桶号_日期」整组划分，seed 0：train 2286 / val 555 / test 559，对应 34 / 10 / 8 组。
 
+### 4.5 实测：仓库自带的 `assert_no_leaks` 会**放行**这个划分
+
+`fish_train/datasets/ras_mortdb.py` 在转换末尾会调 `assert_no_leaks(...)`，
+而 `source_key.py` 只按"去掉 `.rf.<hash>` 后的源图键"判重。把官方划分直接喂给它：
+
+```text
+== fish_train.source_key.find_leaks（弱口径，仓库自带）==
+跨集合重复源图键: 0
+assert_no_leaks -> PASS（官方划分在弱口径下无泄漏）
+
+== 强口径（桶号_日期）==
+train∩val: 40 组 / 399 张 (99.8%)
+train∩test: 28 组 / 199 张 (99.5%)
+```
+
+**这是本文最需要训练侧注意的一条**：`prepare_ras_mortdb.py` 跑完会正常退出、
+不报泄漏，但那只证明**没有重复图片**，不证明**没有同一桶同一天的相邻帧**。
+不能把这个 PASS 当成"划分没问题"的依据。
+
+⇒ 建议在 `assert_no_leaks` 之后再补一道强口径检查（按文件名里的
+`tl_XXXX_XXXX_YYYYMMDD` 分组），两道都过才算干净。
+
 ## 5. 一处需要训练侧注意的不一致
 
 官方 `train/valid/test` 是**按图片随机拆**，而 `training/scripts/prepare_ras_mortdb.py`
