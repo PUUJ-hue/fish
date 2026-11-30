@@ -19,7 +19,7 @@
 - 模型：独立 Python 推理服务，负责检测/分割、跟踪、健康状态判定和带标注视频生成。
 - 训练：AutoDL + Conda + Python 3.10；深度学习训练和 GPU 推理保留 Python，不强行改成 TypeScript。
 
-本仓库第一阶段只维护需求、设计、协作规范和 skills，不包含业务实现代码。
+当前仓库已经包含前后端可运行的基础框架；模型训练和 GPU 推理仍由独立 Python 服务负责，当前 TypeScript API 只创建视频资产元数据和排队任务，不伪造推理结果。
 
 建议的后续目录：
 
@@ -31,6 +31,29 @@ services/model-service/   # Python + PyTorch GPU 推理
 services/agent-service/   # 可选：Java + Spring AI
 training/                 # Python 训练工程
 ```
+
+## 本地启动基础框架
+
+前置环境：Node.js 22+、pnpm 10+。项目使用 pnpm workspace，不要在子目录单独初始化另一套包管理器。
+
+```powershell
+pnpm install
+pnpm dev
+```
+
+- Web：`http://localhost:5173`
+- API：`http://localhost:3001/api/v1/health`
+- API 当前使用内存存储，重启后用户、视频元数据和任务会清空；这是 MVP 骨架，不是生产实现。
+
+验证命令：
+
+```powershell
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+目前已提供：共享 Zod 契约、注册/登录服务骨架、视频元数据上传接口、分析任务创建/查询接口、React 上传工作台和任务状态展示。对象存储、数据库、队列、Python 模型回调、带框视频生成和汇总报告将在后续 Issue/PR 中接入。
 
 ## 新成员使用方式
 

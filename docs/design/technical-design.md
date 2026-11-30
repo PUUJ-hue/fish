@@ -41,6 +41,18 @@
 - 健康状态和死鱼标记属于模型推断，页面必须显示置信度和人工复核提示。
 - “当前数量”是单帧检测数量；“视频内鱼数量”应使用跟踪轨迹去重，两个指标不能混用。
 
+### 1.5 当前基础框架实现状态
+
+当前分支已完成第一阶段 TypeScript 基础框架，代码位于 `apps/web`、`apps/api` 和 `packages/contracts`：
+
+- Web 已提供视频选择、提交、创建分析任务和任务排队状态展示。
+- API 已提供健康检查、注册/登录、视频元数据创建、分析任务创建和任务查询。
+- 共享契约已定义用户、视频资产、分析任务和错误响应的基础 schema。
+- 当前数据存储为内存实现；视频文件不落对象存储，任务创建后保持 `QUEUED`，不会伪造模型结果。
+- 当前 `x-user-id` 只用于开发联调，正式环境必须替换为 JWT Guard、数据库和角色权限。
+
+本节描述的是已落地的 MVP 骨架；后续数据库、对象存储、队列、Python worker 和报告接口仍按本文后续章节接入。
+
 ## 2. 系统边界与主要流程
 
 ```mermaid
@@ -66,6 +78,19 @@ flowchart TD
 6. 前端按权限获取结果视频地址、报告和结构化结果。
 
 ## 3. 模块划分
+
+### 3.0 当前已落地的 API 路由
+
+```text
+GET  /api/v1/health
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/videos
+POST /api/v1/analysis-jobs
+GET  /api/v1/analysis-jobs/:id
+```
+
+上传接口接收 `multipart/form-data` 的 `file` 字段；开发期也允许用 `fileName`、`sizeBytes` 和 `durationMs` 传入元数据，便于服务测试。任务接口只创建任务记录，模型处理由后续 Python worker 消费。
 
 ### 3.1 前端模块
 

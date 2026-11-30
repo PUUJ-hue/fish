@@ -30,5 +30,6 @@ node_modules/
 dist/
 build/
 target/
+*.tsbuildinfo
 .idea/
 .vscode/
