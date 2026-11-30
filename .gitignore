@@ -25,6 +25,10 @@ outputs/
 uploads/
 results/
 
+# Training: runs, downloaded datasets and local smoke data stay out of Git
+runs/
+training/data/
+
 # Frontend/backend build outputs
 node_modules/
 dist/

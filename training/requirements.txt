@@ -1,0 +1,12 @@
+# AutoDL 镜像通常已带 CUDA 版 torch/torchvision，装依赖前先确认版本，
+# 不要用这里的版本号覆盖镜像自带的 CUDA 构建。
+torch>=2.1
+torchvision>=0.16
+pyyaml>=6.0
+numpy>=1.24
+pillow>=10.0
+tqdm>=4.66
+onnx>=1.15
+onnxscript>=0.2
+onnxruntime>=1.16
+pytest>=8.0

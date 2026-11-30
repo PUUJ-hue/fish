@@ -1,0 +1,43 @@
+# 只用于验证链路能跑通（CPU 也可以），结果不能写进实验结论。
+run:
+  name: smoke
+  output_dir: runs
+  seed: 0
+  deterministic: true
+
+data:
+  version: smoke
+  root: training/data/smoke
+  train_manifest: train.jsonl
+  val_manifest: val.jsonl
+  test_manifest: null
+  classes:
+    - fish
+  group_key: videoId
+
+model:
+  name: fasterrcnn_mobilenet_v3_large_fpn
+  pretrained: false
+  min_size: 320
+  max_size: 320
+  score_threshold: 0.05
+
+train:
+  epochs: 1
+  batch_size: 1
+  learning_rate: 0.001
+  weight_decay: 0.0005
+  optimizer: sgd
+  momentum: 0.9
+  scheduler: constant
+  warmup_epochs: 0
+  ema: false
+  ema_decay: 0.999
+  grad_clip_norm: 5.0
+  amp: false
+  num_workers: 0
+  eval_every: 1
+  save_every: 1
+
+augment:
+  hflip: 0.0
