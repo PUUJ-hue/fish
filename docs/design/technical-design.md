@@ -81,7 +81,7 @@ flowchart TD
 
 ### 3.3 Python 模型服务模块
 
-- `decode`：视频读取、帧采样、解码异常处理。
+- `decode`：使用 FFmpeg/ffprobe 读取容器、编码、分辨率、帧率、时长和时间基；按真实时间戳处理可变帧率视频，并记录坏帧。
 - `detect_or_segment`：检测或分割推理。
 - `track`：跨帧跟踪和轨迹去重。
 - `health`：健康状态/疑似死亡规则或分类模型。
@@ -89,7 +89,7 @@ flowchart TD
 - `overlay`：绘制框、掩码、文字和指标栏。
 - `report_export`：输出 JSON、摘要和结果视频。
 
-模型服务把每次推理视为不可变任务：输入视频、模型版本和参数固定后，输出目录只由任务编号决定。
+模型服务把每次推理视为不可变任务：输入视频、模型版本和参数固定后，输出目录由任务编号和 attempt 编号决定；重试不能覆盖上一次的输出。
 
 ## 4. 页面改造导致的变动
 
@@ -237,7 +237,8 @@ flowchart TD
 
 - `user_account`：用户、密码哈希、角色、状态和时间。
 - `video_asset`：原始视频元信息、对象存储键、上传人。
-- `analysis_job`：任务状态、模型版本、参数快照、进度和错误摘要。
+- `analysis_job`：任务状态、当前 attempt、模型版本、参数快照、进度和错误摘要。
+- `analysis_attempt`：每次执行尝试的编号、Worker、状态、开始/结束时间、错误和产物键；重试生成新 attempt。
 
 新增系统只写上线后的数据，不需要老数据迁移。
 
@@ -277,13 +278,15 @@ flowchart TD
 {
   code: "OK",
   data: {
+    schemaVersion: "1.0",
     summary: {
       species: [{ name: "species-a", count: 20, confidenceMean: 0.87 }],
       health: [{ status: "SUSPECTED_DEAD", count: 2, confidenceMean: 0.71 }],
       size: { unit: "relative", mean: 0.52, p50: 0.50, p90: 0.81 },
     },
+    events: [{ type: "SUSPECTED_DEAD", startMs: 12000, endMs: 18000, reviewStatus: "PENDING" }],
     warnings: ["水下反光较强，部分结果需要人工复核"],
-    model: { name: "fish-detector", version: "2026.11.30-baseline" },
+    model: { name: "fish-detector", version: "2026.11.30-baseline", weightsSha256: "<sha256>" },
   },
 }
 ```
@@ -318,6 +321,8 @@ flowchart TD
 ```json5
 {
   jobId: "job_001",            // String, 必填, 后端生成且全局唯一
+  attemptId: "attempt_001",    // String, 必填, 本次执行尝试编号
+  schemaVersion: "1.0",        // String, 必填, 模型任务契约版本
   input: { uri: "s3://fish/raw/v_001.mp4" },
   output: { prefix: "s3://fish/result/job_001/" },
   model: { name: "fish-detector", version: "2026.11.30-baseline" },
@@ -409,6 +414,7 @@ flowchart TD
 | `user_account` | 用户和角色 | `username` |
 | `video_asset` | 原始视频及元信息 | `id` |
 | `analysis_job` | 分析任务和状态 | `job_id` |
+| `analysis_attempt` | 任务执行尝试和产物 | `(job_id, attempt_no)` |
 | `analysis_result` | 结果文件和报告摘要 | `job_id` |
 | `model_version` | 可用模型版本 | `(name, version)` |
 | `inference_callback_log` | 模型回调审计 | `(job_id, status_version)` |
@@ -428,6 +434,7 @@ erDiagram
 - `uniqueTrackCount`：同一视频内根据跟踪 ID 去重后的轨迹数量，不等同于池塘真实鱼数。
 - `deadFishCount`：满足死鱼/疑似死亡规则且达到阈值的轨迹数；首版默认显示“疑似”并支持人工复核。
 - `size`：默认像素面积或相对大小。只有存在标定参数时才允许显示厘米等单位。
+- `eventTime`：使用视频媒体时间戳，单位为毫秒；可变帧率视频不能只用 `frameIndex / fps` 推算。
 
 ## 7. 模型训练和数据规范
 
@@ -465,6 +472,8 @@ erDiagram
 - 前端：组件、上传校验、任务状态映射、移动端播放。
 - 后端：权限、状态机、上传元信息、回调幂等、报告口径。
 - 模型：固定图片/视频样例、类别和位置 schema、异常视频、低清晰度和空结果。
+- 视频：可变帧率、损坏文件、无音频、旋转元数据、长视频和转码失败。
+- 安全：越权访问、伪造 MIME、超大文件、路径穿越、重复请求和过期文件地址。
 - 联调：上传 → 任务 → 模型 → 回调 → 结果播放 → 报告。
 - 发布验收：从零部署、失败重试、模型回滚、存储权限和日志检查。
 
@@ -473,6 +482,7 @@ erDiagram
 - 应用回滚不删除原始视频和历史报告。
 - 模型回滚只切换默认模型版本，新任务使用旧版本；已经完成的报告保持原模型版本。
 - 结果渲染失败时保留结构化 JSON，并允许重新生成叠加视频。
+- API 与 GPU Worker 不共享本地路径；双方只通过对象存储 URI/键和任务消息传递文件位置。
 
 ## 9. 开发排期
 
