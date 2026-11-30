@@ -1,31 +1,28 @@
-"""检测类别与健康状态字典。
+"""类别字典。
 
-检测类别由配置 ``data.classes`` 声明，运行时按列表顺序编号 1..N，0 留给背景。
-健康状态固定为三种，口径见 ``docs/datasets/dead-fish-dataset-selection.md``：
-静止、遮挡、轨迹过短或标注人无法确认的样本只能进 ``UNCERTAIN``，
-不能直接标成 ``SUSPECTED_DEAD``，也不能强行并入 ``LIVE``。
+两类，顺序就是 YOLO 的类别 id，必须与 ``data.yaml`` 的 ``names`` 完全一致：
+
+- ``live_fish``（id 0）：活鱼，做检测 + 分割。
+- ``dead_fish``（id 1）：死鱼，只做检测，不输出掩码。
+
+分割模型只在活鱼类上有掩码监督；死鱼框如果被喂给掩码分支，
+属于没有监督过的输出，必须在使用侧抑制掉。
 """
 
 from __future__ import annotations
 
-HEALTH_STATES: tuple[str, ...] = ("LIVE", "SUSPECTED_DEAD", "UNCERTAIN")
-HEALTH_INDEX: dict[str, int] = {name: i for i, name in enumerate(HEALTH_STATES)}
-DEAD_LIKE_STATES: frozenset[str] = frozenset({"SUSPECTED_DEAD"})
-UNCERTAIN_INDEX = HEALTH_INDEX["UNCERTAIN"]
+CLASSES: tuple[str, ...] = ("live_fish", "dead_fish")
+LIVE_INDEX = CLASSES.index("live_fish")
+DEAD_INDEX = CLASSES.index("dead_fish")
+
+# RAS-MortDB 原始标注的类别索引 → 我们的类别 id。
+# 原数据集只有 README 里的 "Classes: Dead, Live"，包内没有 data.yaml，
+# 0/1 的具体对应必须在训练前抽图核对，不能只按字母序假定。
+RAS_MORTDB_SOURCE_TO_TARGET: dict[int, int] = {0: DEAD_INDEX, 1: LIVE_INDEX}
 
 
-def health_index(name: str) -> int:
+def class_index(name: str) -> int:
     try:
-        return HEALTH_INDEX[name]
-    except KeyError:
-        raise ValueError(
-            f"未知健康状态 {name!r}，只能是 {list(HEALTH_STATES)}"
-        ) from None
-
-
-def class_index(classes: list[str], name: str) -> int:
-    """检测模型的标签从 1 开始，0 是背景。"""
-    try:
-        return classes.index(name) + 1
+        return CLASSES.index(name)
     except ValueError:
-        raise ValueError(f"未知类别 {name!r}，配置里的类别是 {classes}") from None
+        raise ValueError(f"未知类别 {name!r}，可用类别是 {list(CLASSES)}") from None

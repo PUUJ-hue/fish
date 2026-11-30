@@ -1,7 +1,7 @@
-"""评估：把模型输出转成 ``metrics.detection`` 需要的纯 Python 结构。
+"""评估入口：把 Ultralytics 的指标对象归一化成仓库统一的 eval JSON。
 
-模型输出是 GPU 张量，指标模块只认列表和字典，两层分开以后指标可以在
-没有 GPU 的机器上回归。
+归一化的目的不是重算指标，而是让检测实验和分割实验的输出长得一样，
+报告和前端只认一种结构。所有数字都来自 ``model.val()``，这里不做二次统计。
 """
 
 from __future__ import annotations
@@ -10,135 +10,140 @@ import json
 from pathlib import Path
 from typing import Any, Sequence
 
-import torch
-from torch import nn
-from torch.utils.data import DataLoader
-
 from ..config import Config
-from ..data.dataset import FrameDataset, collate
-from ..data.manifest import read_manifest, validate_frames
-from ..labels import HEALTH_STATES
-from ..metrics.detection import evaluate
+from .run import sha256_file
+
+EVAL_SCHEMA_VERSION = "eval-2.0"
 
 
-def _prediction_records(
-    output: dict[str, torch.Tensor], classes: Sequence[str], score_threshold: float
-) -> list[dict[str, Any]]:
-    boxes = output["boxes"].detach().cpu().tolist()
-    labels = output["labels"].detach().cpu().tolist()
-    scores = output["scores"].detach().cpu().tolist()
-    health = output.get("health")
-    records = []
-    for index, (xyxy, label, score) in enumerate(zip(boxes, labels, scores)):
-        if score < score_threshold or not 1 <= int(label) <= len(classes):
-            continue
-        record: dict[str, Any] = {
-            "xyxy": [float(value) for value in xyxy],
-            "class": classes[int(label) - 1],
-            "score": float(score),
-        }
-        if health is not None:
-            record["health"] = HEALTH_STATES[int(health[index].item())]
-        records.append(record)
-    return records
+def _number(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
-def _ground_truth_records(
-    target: dict[str, Any], classes: Sequence[str]
-) -> dict[str, Any]:
-    boxes = target["boxes"].detach().cpu().tolist()
-    labels = target["labels"].detach().cpu().tolist()
-    health = target["health"].detach().cpu().tolist()
+def _names(metrics: Any, fallback: Sequence[str]) -> dict[int, str]:
+    names = getattr(metrics, "names", None)
+    if isinstance(names, dict):
+        return {int(key): str(value) for key, value in names.items()}
+    if isinstance(names, (list, tuple)):
+        return {index: str(value) for index, value in enumerate(names)}
+    return {index: name for index, name in enumerate(fallback)}
+
+
+def _metric_block(metric: Any, names: dict[int, str]) -> dict[str, Any] | None:
+    if metric is None:
+        return None
+    per_class: dict[str, Any] = {}
+    maps = getattr(metric, "maps", None)
+    class_index = getattr(metric, "ap_class_index", None)
+    if maps is not None and class_index is not None:
+        for position, class_id in enumerate(list(class_index)):
+            try:
+                per_class[names.get(int(class_id), str(class_id))] = _number(
+                    list(maps)[position]
+                )
+            except (IndexError, TypeError):
+                continue
+    elif maps is not None:
+        for position, value in enumerate(list(maps)):
+            per_class[names.get(position, str(position))] = _number(value)
     return {
-        "imageId": target["imageId"],
-        "scene": list(target.get("scene") or []),
-        "boxes": [
-            {
-                "xyxy": [float(value) for value in box],
-                "class": classes[int(label) - 1],
-                "health": HEALTH_STATES[int(state)],
-            }
-            for box, label, state in zip(boxes, labels, health)
-        ],
+        "map50_95": _number(getattr(metric, "map", None)),
+        "map50": _number(getattr(metric, "map50", None)),
+        "map75": _number(getattr(metric, "map75", None)),
+        "precision": _number(getattr(metric, "mp", None)),
+        "recall": _number(getattr(metric, "mr", None)),
+        "perClass": per_class,
     }
 
 
-@torch.no_grad()
-def collect(
-    model: nn.Module,
-    loader: DataLoader,
-    classes: Sequence[str],
-    device: torch.device,
-    score_threshold: float,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    model.eval()
-    predictions: list[dict[str, Any]] = []
-    ground_truths: list[dict[str, Any]] = []
-    for images, targets in loader:
-        outputs = model([image.to(device) for image in images])
-        for output, target in zip(outputs, targets):
-            predictions.append(
-                {
-                    "imageId": target["imageId"],
-                    "boxes": _prediction_records(output, classes, score_threshold),
-                }
-            )
-            ground_truths.append(_ground_truth_records(target, classes))
-    return predictions, ground_truths
-
-
-def evaluate_loader(
-    model: nn.Module,
-    loader: DataLoader,
-    classes: Sequence[str],
-    device: torch.device,
-    score_threshold: float,
-    conf_threshold: float = 0.5,
-    iou_thresholds: Sequence[float] = (0.5, 0.75),
+def normalize_metrics(
+    metrics: Any,
+    *,
+    task: str,
+    split: str,
+    weights_path: str | Path | None = None,
+    classes: Sequence[str] = ("live_fish", "dead_fish"),
 ) -> dict[str, Any]:
-    predictions, ground_truths = collect(model, loader, classes, device, score_threshold)
-    return evaluate(
-        predictions,
-        ground_truths,
-        classes,
-        iou_thresholds=iou_thresholds,
-        conf_threshold=conf_threshold,
-    )
+    names = _names(metrics, classes)
+    boxes = _metric_block(getattr(metrics, "box", None), names)
+    masks = _metric_block(getattr(metrics, "seg", None), names)
+    if task == "detect":
+        masks = None
+    speed = getattr(metrics, "speed", None) or {}
+    result: dict[str, Any] = {
+        "schemaVersion": EVAL_SCHEMA_VERSION,
+        "task": task,
+        "split": split,
+        "classes": [names[index] for index in sorted(names)],
+        "box": boxes,
+        "mask": masks,
+        "speedMs": {str(key): _number(value) for key, value in dict(speed).items()},
+    }
+    if weights_path is not None:
+        path = Path(weights_path)
+        result["weights"] = {
+            "path": str(path),
+            "sha256": sha256_file(path) if path.is_file() else None,
+        }
+    return result
 
 
-def evaluate_checkpoint(
+def evaluate(
     config: Config,
-    checkpoint: str | Path,
-    split: str = "val",
+    weights: str | Path,
+    split: str | None = None,
     output: str | Path | None = None,
 ) -> dict[str, Any]:
-    from ..models.builder import build_model
-    from .checkpoint import load_checkpoint
+    from ultralytics import YOLO
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    frames = read_manifest(config.manifest_file(split))
-    errors = validate_frames(frames, config.data.classes)
-    if errors:
-        raise ValueError(f"{split} manifest 校验失败：\n- " + "\n- ".join(errors[:20]))
-    dataset = FrameDataset(frames, config.image_root, config.data.classes)
-    loader = DataLoader(
-        dataset,
-        batch_size=1,
-        shuffle=False,
-        num_workers=config.train.num_workers,
-        collate_fn=collate,
-        pin_memory=device.type == "cuda",
+    split = split or config.eval.split
+    model = YOLO(str(weights))
+    metrics = model.val(
+        data=str(config.data.yaml_path),
+        split=split,
+        imgsz=config.model.imgsz,
+        conf=config.eval.conf,
+        iou=config.eval.iou,
+        device=config.train.device,
+        project=config.run.output_dir,
+        name=f"{config.run.name}-{split}",
+        exist_ok=True,
+        plots=True,
     )
-    model = build_model(config.model, len(config.data.classes))
-    payload = load_checkpoint(checkpoint, model)
-    model.to(device)
-    result = evaluate_loader(
-        model, loader, config.data.classes, device, config.model.score_threshold
+    result = normalize_metrics(
+        metrics,
+        task=config.task,
+        split=split,
+        weights_path=weights,
+        classes=config.data.classes,
     )
-    result["checkpoint"] = str(checkpoint)
-    result["checkpointEpoch"] = payload.get("epoch")
+    result["valOutputDir"] = str(getattr(metrics, "save_dir", ""))
     if output is not None:
         target = Path(output)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        target.write_text(
+            json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     return result
+
+
+def format_summary(result: dict[str, Any]) -> str:
+    def show(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.4f}"
+
+    parts = [f"task={result['task']}", f"split={result['split']}"]
+    box = result.get("box") or {}
+    parts.append(f"box/mAP50={show(box.get('map50'))}")
+    parts.append(f"box/mAP50-95={show(box.get('map50_95'))}")
+    mask = result.get("mask")
+    if mask:
+        parts.append(f"mask/mAP50={show(mask.get('map50'))}")
+        parts.append(f"mask/mAP50-95={show(mask.get('map50_95'))}")
+    else:
+        parts.append("mask=n/a")
+    return " ".join(parts)

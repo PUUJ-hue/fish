@@ -1,23 +1,25 @@
-"""fish 训练工程。
+"""fish 训练工程（YOLO26）。
 
-这里只导出不依赖 torch 的部分，保证在没有 GPU 的机器上也能加载配置、
-校验 manifest 和跑指标单元测试。
+这里只导出不依赖 ultralytics / torch 的部分，保证没有 GPU 的机器也能加载配置、
+转换数据集和跑单元测试。
 """
 
 from __future__ import annotations
 
-from .config import Config, ConfigError, dump_config, load_config
-from .labels import HEALTH_STATES, class_index, health_index
+from .config import Config, ConfigError, dump_config, load_config, train_kwargs
+from .labels import CLASSES, DEAD_INDEX, LIVE_INDEX, class_index
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
+    "CLASSES",
     "Config",
     "ConfigError",
-    "HEALTH_STATES",
+    "DEAD_INDEX",
+    "LIVE_INDEX",
     "class_index",
     "dump_config",
-    "health_index",
     "load_config",
+    "train_kwargs",
     "__version__",
 ]

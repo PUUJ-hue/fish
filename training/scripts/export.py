@@ -1,4 +1,4 @@
-"""导出入口：把权重转成 ONNX，并写出 sha256 和校验结果。"""
+"""导出入口：ONNX + 哈希。"""
 
 from __future__ import annotations
 
@@ -8,45 +8,40 @@ import sys
 from pathlib import Path
 
 import _path  # noqa: F401
+from _common import add_config_args, resolve
 
-from fish_train.config import ConfigError, load_config
+from fish_train.config import ConfigError
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="导出 ONNX 权重")
+    add_config_args(parser)
+    parser.add_argument("--weights", default=None, help="默认取 runs/<name>/weights/best.pt")
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--opset", type=int, default=17)
+    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="导出 ONNX 权重")
-    parser.add_argument("--config", required=True)
-    parser.add_argument("--checkpoint", required=True)
-    parser.add_argument("--out", help="默认写到权重同目录的 .onnx")
-    parser.add_argument("--input-size", type=int, default=None)
-    args = parser.parse_args(argv)
-
+    args = build_parser().parse_args(argv)
     try:
-        config = load_config(args.config)
+        config = resolve(args)
     except ConfigError as error:
         print(f"配置错误：{error}", file=sys.stderr)
         return 2
 
-    import torch
-
-    from fish_train.engine.checkpoint import load_checkpoint
-    from fish_train.export.onnx import export_onnx
-    from fish_train.models.builder import build_model
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = build_model(config.model, len(config.data.classes))
-    payload = load_checkpoint(args.checkpoint, model)
-    model.to(device)
-
-    target = Path(args.out) if args.out else Path(args.checkpoint).with_suffix(".onnx")
-    info = export_onnx(
-        model,
-        target,
-        input_size=args.input_size or config.model.min_size,
+    weights = Path(args.weights) if args.weights else (
+        Path(config.run.output_dir) / config.run.name / "weights" / "best.pt"
     )
-    info["checkpoint"] = args.checkpoint
-    info["checkpointEpoch"] = payload.get("epoch")
+    if not weights.is_file():
+        print(f"权重不存在：{weights}；用 --weights 指定", file=sys.stderr)
+        return 2
+
+    from fish_train.engine.export import export_onnx
+
+    info = export_onnx(weights, args.out, imgsz=config.model.imgsz, opset=args.opset)
     print(json.dumps(info, ensure_ascii=False, indent=2))
-    return 0 if info.get("verified") is not False else 1
+    return 0
 
 
 if __name__ == "__main__":

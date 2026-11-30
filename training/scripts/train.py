@@ -1,62 +1,65 @@
-"""训练入口。"""
+"""训练入口，支持命令行覆盖配置字段。"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from pathlib import Path
 
 import _path  # noqa: F401  # 把 src 加进 sys.path
+from _common import add_config_args, resolve
 
-from fish_train.config import ConfigError, load_config
-from fish_train.data.manifest import dataset_stats, read_manifest, validate_frames
-from fish_train.data.split import check_splits
+from fish_train.config import ConfigError, dump_config
 
 
-def _check_data(config) -> int:
-    split_map = {}
-    for split in ("train", "val", "test"):
-        if split == "test" and not config.data.test_manifest:
-            continue
-        frames = read_manifest(config.manifest_file(split))
-        errors = validate_frames(frames, config.data.classes)
-        if errors:
-            print(f"{split} 校验失败（{len(errors)} 条）：")
-            for error in errors[:20]:
-                print(f"  - {error}")
-            return 1
-        split_map[split] = frames
-    check_splits(split_map, config.data.group_key)
-    report = {
-        name: dataset_stats(frames, config.data.group_key)
-        for name, frames in split_map.items()
-    }
-    print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="训练 YOLO26 鱼类检测/分割模型（task 决定检测还是分割）",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    add_config_args(parser)
+    parser.add_argument("--dry-run", action="store_true", help="只打印解析后的配置，不训练")
+    parser.add_argument(
+        "--pointer",
+        default=None,
+        help="把 run 目录写到这个文件，供 sh 脚本读取",
+    )
+    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="训练鱼类检测模型")
-    parser.add_argument("--config", required=True, help="训练配置 yaml 路径")
-    parser.add_argument(
-        "--check-data",
-        action="store_true",
-        help="只校验 manifest 和划分，不训练",
-    )
-    args = parser.parse_args(argv)
-
+    args = build_parser().parse_args(argv)
     try:
-        config = load_config(args.config)
+        config = resolve(args)
     except ConfigError as error:
         print(f"配置错误：{error}", file=sys.stderr)
         return 2
 
-    if args.check_data:
-        return _check_data(config)
+    if args.dry_run:
+        print(dump_config(config))
+        return 0
+
+    if not config.data.yaml_path.is_file():
+        print(
+            f"数据集配置不存在：{config.data.yaml_path}\n"
+            "先跑 training/scripts/prepare_ras_mortdb.py，或用 --data-root 指向正确的数据集",
+            file=sys.stderr,
+        )
+        return 2
 
     from fish_train.engine.train import train
 
-    train(config)
+    summary = train(config)
+    if args.pointer:
+        pointer = Path(args.pointer)
+        try:
+            pointer.parent.mkdir(parents=True, exist_ok=True)
+            pointer.write_text(summary["run"] + "\n", encoding="utf-8")
+        except OSError as error:
+            # 指针文件只是给 sh 脚本省一次解析，写不了也不该让训练结果丢掉。
+            print(f"警告：run 指针写入失败（{error}），run 目录见上面的 summary", file=sys.stderr)
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
 

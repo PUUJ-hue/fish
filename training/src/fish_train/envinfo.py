@@ -1,7 +1,6 @@
-"""运行环境记录：Python、PyTorch、CUDA、GPU 和代码 commit。
+"""环境与版本记录。
 
-实验记录要求可复现，所以这些值在开始训练时就写进 run 目录，
-不靠事后回忆。
+实验记录要求可复现，所以训练一开始就把这些值写进 run 目录，不靠事后回忆。
 """
 
 from __future__ import annotations
@@ -15,11 +14,7 @@ from typing import Any
 def _git(args: list[str]) -> str | None:
     try:
         result = subprocess.run(
-            ["git", *args],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
+            ["git", *args], capture_output=True, text=True, timeout=10, check=False
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -34,9 +29,7 @@ def git_commit() -> str | None:
 
 def git_dirty() -> bool | None:
     status = _git(["status", "--porcelain"])
-    if status is None:
-        return None
-    return bool(status)
+    return None if status is None else bool(status)
 
 
 def collect_env() -> dict[str, Any]:
@@ -54,11 +47,16 @@ def collect_env() -> dict[str, Any]:
         return info
     info["torch"] = torch.__version__
     info["cuda"] = torch.version.cuda
-    info["cudnn"] = torch.backends.cudnn.version()
-    if torch.cuda.is_available():
-        info["gpus"] = [
-            torch.cuda.get_device_name(index) for index in range(torch.cuda.device_count())
-        ]
+    info["cudaAvailable"] = torch.cuda.is_available()
+    info["gpus"] = (
+        [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
+        if torch.cuda.is_available()
+        else []
+    )
+    try:
+        import ultralytics
+    except ImportError:
+        info["ultralytics"] = None
     else:
-        info["gpus"] = []
+        info["ultralytics"] = ultralytics.__version__
     return info
