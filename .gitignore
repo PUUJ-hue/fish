@@ -38,3 +38,9 @@ target/
 *.tsbuildinfo
 .idea/
 .vscode/
+
+# 训练产物：权重、逐轮日志、曲线图、导出指标，都不入库
+training/runs/
+runs/
+*.csv
+!configs/*.csv

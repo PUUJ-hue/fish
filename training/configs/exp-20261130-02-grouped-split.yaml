@@ -1,0 +1,41 @@
+# EXP-20261130-02 — 按「桶号 + 日期」整组重划分后的真训练基线
+#
+# 与 EXP-01 的唯一区别是数据划分：这里是防泄漏划分（同一天同一桶的帧只进一个划分）。
+# 训练超参与论文一致（除轮数，见下方 epochs 说明），因此两套数字可以直接对比
+# 「同一套超参、不同划分」的差距。
+
+title: 防泄漏划分下的 yolo11n 首次基线
+exp_id: EXP-20261130-02
+owner: 潘禹恒
+hypothesis: >
+  在防泄漏划分上从 COCO 预训练权重微调 yolo11n，得到的指标会低于论文报告的
+  94.21/70.93，但那个低值才是「换一天、换一桶」时真正能拿到的水平。
+
+data: D:/fish_data/ras-mortdb/yolo-grouped/data.yaml
+dataset_version: dataset-v0.1-grouped
+dataset_source: "RAS-MortDB v1.1.0 (Zenodo 21829219, CC BY 4.0)，本仓库按 tank+date 重划分"
+split_policy: "按组划分：group = 桶号_日期，同组只进一个划分，7:1.5:1.5"
+
+model: D:/fish_data/weights/yolo11n.pt
+pretrained: "yolo11n.pt（MS COCO 预训练，与论文同源）"
+epochs: 30          # 论文用 100 轮 / batch 32 / A100；本机 4060 8GB 降到 30 轮，差异如实记录
+imgsz: 640
+batch: 16           # 论文 32；4060 8GB 用 16 更稳，已在报告里标注
+seed: 0
+device: 0
+workers: 4
+patience: 10
+optimizer: auto
+lr0: 0.01
+weight_decay: 0.0005
+deterministic: true
+amp: true
+cos_lr: false
+augment: "ultralytics 默认增强（mosaic/HSV/翻转/缩放/平移），未额外调整"
+
+project: training/runs
+name: EXP-20261130-02-grouped-split
+
+eval_split: test
+eval_conf: 0.001
+eval_iou: 0.7

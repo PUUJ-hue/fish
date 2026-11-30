@@ -1,0 +1,43 @@
+# EXP-20261130-01 — 复现官方划分，验证「同一权重、两套划分」的差距
+#
+# 这个实验不训练：直接用官方发布的 yolo11n_best.pt，
+# 分别在官方随机划分和按「桶号+日期」重划分的测试集上评估。
+# 目的有两个：一是验证我们的评估管线能对上论文的数字（说明管线没写错），
+# 二是量化随机划分带来的虚高。
+
+title: 官方划分复核：同一权重，两套测试集
+exp_id: EXP-20261130-01
+owner: 潘禹恒
+hypothesis: >
+  用官方权重的原始指标数（mAP50 94.21 / mAP50-95 70.93）在自家测试集上能被复现；
+  换到按「桶号+日期」整组重划分的测试集后，指标会明显下降——下降的部分就是
+  随机划分泄漏出来的虚高。
+
+data: D:/fish_data/ras-mortdb/yolo-official/data.yaml
+dataset_version: dataset-v0.1
+dataset_source: "RAS-MortDB v1.1.0 (Zenodo 21829219, CC BY 4.0)"
+split_policy: "数据集自带随机划分（70:20:10），未按组"
+
+model: D:/fish_data/ras-mortdb/raw/PA-RRanjan-RAS-MortDB-f46a49e/weights/pytorch/yolo11n_best.pt
+pretrained: "作者训练的 yolo11n_best.pt（MS COCO 预训练后在该数据集上训练 100 轮）"
+epochs: 0
+imgsz: 640
+batch: 16
+seed: 0
+device: 0
+workers: 4
+patience: 10
+optimizer: auto
+lr0: 0.01
+weight_decay: 0.0005
+deterministic: true
+amp: true
+cos_lr: false
+augment: "不训练，无增强"
+
+project: training/runs
+name: EXP-20261130-01-author-weights
+
+eval_split: test
+eval_conf: 0.001
+eval_iou: 0.7

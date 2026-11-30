@@ -1,6 +1,15 @@
-# AutoDL 镜像通常已带 CUDA 版 torch，装 ultralytics 时不要让它把 torch 降级重装。
-ultralytics>=8.4.200
+# 训练与评估依赖。版本为 2026-11-30 本机实测通过的组合：
+# Python 3.14.3 / torch 2.11.0+cu128 / ultralytics 8.4.223
+# 换机器时先装 torch（按 CUDA 版本选官方轮子），再装本文件其余依赖。
+torch>=2.6
+torchvision>=0.21
+ultralytics>=8.3
+opencv-python>=4.9
+numpy>=1.26
+pandas>=2.0
 pyyaml>=6.0
-pillow>=10.0
-numpy>=1.24
-pytest>=8.0
+psutil>=5.9
+requests>=2.31
+tqdm>=4.66
+matplotlib>=3.8
+seaborn>=0.13
