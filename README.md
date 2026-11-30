@@ -11,6 +11,8 @@
 - [死鱼数据集选择与维护规范](docs/datasets/dead-fish-dataset-selection.md)
 - [工作报告归档](docs/reports/README.md)
 - [共享 skills 目录](skills/README.md)
+- [训练与评估工程](training/README.md)
+- [模型实验记录](docs/model/experiments/EXP-20261130-01-official-split-review.md)
 
 ## 当前范围
 
