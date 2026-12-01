@@ -1,25 +1,60 @@
 import type {
   AnalysisJob,
   AnalysisJobCreateRequest,
+  AnalysisJobPage,
   AuthLoginRequest,
   AuthRegisterRequest,
+  Report,
   VideoAsset,
+  VideoPage,
 } from "@fish/contracts";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
+const TOKEN_STORAGE_KEY = "fish.accessToken";
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** 登录态只在客户端保存 accessToken，权限判断一律由后端做。 */
+export function getAccessToken(): string | undefined {
+  return globalThis.localStorage?.getItem(TOKEN_STORAGE_KEY) ?? undefined;
+}
+
+export function setAccessToken(token: string | undefined) {
+  if (token) {
+    globalThis.localStorage?.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    globalThis.localStorage?.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
+  const token = getAccessToken();
+  const headers = new Headers(init?.headers);
+  if (!(init?.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => undefined)) as { message?: string } | undefined;
-    throw new Error(payload?.message ?? `Request failed with status ${response.status}`);
+    const payload = (await response.json().catch(() => undefined)) as
+      | { code?: string; message?: string }
+      | undefined;
+    throw new ApiError(
+      response.status,
+      payload?.code ?? "HTTP_ERROR",
+      payload?.message ?? `Request failed with status ${response.status}`,
+    );
   }
 
   return response.json() as Promise<T>;
@@ -31,28 +66,31 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(input),
     }),
-  login: (input: AuthLoginRequest) =>
-    request<{ accessToken: string; user: { id: string; username: string; role: string } }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
-  uploadVideo: (file: File, userId = "demo-user") => {
+  login: async (input: AuthLoginRequest) => {
+    const result = await request<{
+      accessToken: string;
+      expiresIn: number;
+      user: { id: string; username: string; role: string };
+    }>("/auth/login", { method: "POST", body: JSON.stringify(input) });
+    setAccessToken(result.accessToken);
+    return result;
+  },
+  logout: () => setAccessToken(undefined),
+  me: () => request<{ user: { id: string; username: string; role: string } }>("/auth/me"),
+  uploadVideo: (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
-    return request<VideoAsset>("/videos", {
-      method: "POST",
-      headers: { "x-user-id": userId },
-      body: formData,
-    });
+    return request<VideoAsset>("/videos", { method: "POST", body: formData });
   },
-  createAnalysisJob: (input: AnalysisJobCreateRequest, userId = "demo-user") =>
-    request<AnalysisJob>("/analysis-jobs", {
-      method: "POST",
-      headers: { "x-user-id": userId },
-      body: JSON.stringify(input),
-    }),
-  getAnalysisJob: (id: string, userId = "demo-user") =>
-    request<AnalysisJob>(`/analysis-jobs/${id}`, {
-      headers: { "x-user-id": userId },
-    }),
+  listVideos: (page = 1, pageSize = 20) =>
+    request<VideoPage>(`/videos?page=${page}&pageSize=${pageSize}`),
+  getVideo: (id: string) => request<VideoAsset>(`/videos/${id}`),
+  createAnalysisJob: (input: AnalysisJobCreateRequest) =>
+    request<AnalysisJob>("/analysis-jobs", { method: "POST", body: JSON.stringify(input) }),
+  listAnalysisJobs: (page = 1, pageSize = 20) =>
+    request<AnalysisJobPage>(`/analysis-jobs?page=${page}&pageSize=${pageSize}`),
+  getAnalysisJob: (id: string) => request<AnalysisJob>(`/analysis-jobs/${id}`),
+  cancelAnalysisJob: (id: string) =>
+    request<AnalysisJob>(`/analysis-jobs/${id}/cancel`, { method: "POST" }),
+  getReport: (jobId: string) => request<Report>(`/analysis-jobs/${jobId}/report`),
 };

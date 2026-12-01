@@ -24,6 +24,7 @@ artifacts/
 outputs/
 uploads/
 results/
+storage/
 
 # Training: runs, downloaded datasets and local smoke data stay out of Git
 runs/
