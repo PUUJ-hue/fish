@@ -5,6 +5,11 @@
 - 实验编号：`EXP-001`
 - 负责人：刘浩洋
 - 审查人：待指定（潘宇恒 / 姜瀚镇）
+- 业务模块：死鱼识别
+- 横向能力：训练策略与超参、评估与推理交付
+- 初始主责：刘浩洋
+- 协作人：潘宇恒、姜瀚镇（以 Issue 指定为准）
+- 对应详细设计：`docs/design/modules/dead-fish-recognition.md`
 - 日期：2026-12-01
 - Git commit：`7695ff1`（服务器运行的代码版本）
 - 机器/GPU：matpool `px-wj-2`，NVIDIA GeForce RTX 4090 24 GB，驱动 560.35.03
