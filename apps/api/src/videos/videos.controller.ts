@@ -14,11 +14,11 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
-import { createReadStream } from "node:fs";
 import { z } from "zod";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
-import { badRequest, parseOrThrow } from "../common/api-error.js";
+import { parseOrThrow } from "../common/api-error.js";
+import { streamVideo } from "../common/stream-file.js";
 import { StorageService } from "./storage.service.js";
 import { VideosService } from "./videos.service.js";
 
@@ -81,25 +81,12 @@ export class VideosController {
     const video = await this.videosService.getEntityForUser(id, user);
     const absolutePath = await this.videosService.absolutePathOf(video);
     const size = await this.storage.fileSize(absolutePath);
-
-    response.setHeader("Content-Type", video.mimeType ?? "video/mp4");
-    response.setHeader("Accept-Ranges", "bytes");
-
-    if (range) {
-      const match = /bytes=(\d*)-(\d*)/.exec(range);
-      const start = match && match[1] ? Number(match[1]) : 0;
-      const end = match && match[2] ? Number(match[2]) : size - 1;
-      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
-        throw badRequest("RANGE_INVALID", "非法的 Range 请求");
-      }
-      response.status(206);
-      response.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
-      response.setHeader("Content-Length", String(end - start + 1));
-      return new StreamableFile(createReadStream(absolutePath, { start, end }));
-    }
-
-    response.setHeader("Content-Length", String(size));
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamVideo(response, {
+      absolutePath,
+      size,
+      mimeType: video.mimeType ?? "video/mp4",
+      range,
+    });
   }
 
   @Delete(":id")

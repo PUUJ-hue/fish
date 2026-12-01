@@ -154,6 +154,14 @@ GET    /api/v1/internal/worker/jobs/:id/artifacts/:name
 
 数据表：`users`、`videos`、`analysis_jobs`、`job_attempts`、`reports`、`model_versions`。迁移脚本手写 DDL，不使用 `synchronize` 建表；开发可临时开 `DB_SYNCHRONIZE=true`，生产必须执行迁移。
 
+后端模块详细设计：
+
+- [业务后端总模块](modules/backend-application.md)
+- [账号与权限](modules/backend-auth-and-access.md)
+- [视频资产与分析任务](modules/backend-video-and-jobs.md)
+- [报告与管理台](modules/backend-reports-and-admin.md)
+- [模型服务任务协议](../model-service-protocol.md)
+
 后端不解析模型权重，不把 Python 训练代码复制到 TypeScript 工程。若启用 Agent，Agent 作为独立服务接入，不改变核心业务后端边界。
 
 ### 3.3 Python 模型服务模块
