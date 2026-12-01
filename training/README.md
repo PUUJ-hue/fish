@@ -5,14 +5,29 @@ AutoDL 上的训练工程，基于 Ultralytics YOLO26。**同一套代码同时�
 
 推理服务（`services/model-service`）复用这里的数据类别和评估口径，但不在这里实现。
 
-## 分工与任务映射
+## 模型模块与可变分工
 
-| 工作 | task | 模型权重 | 数据 | 负责人 |
-|---|---|---|---|---|
-| 死鱼 / 活鱼两类检测（EXP-001） | `detect` | `yolo26n.pt` | RAS-MortDB 框标注 | 刘浩洋 |
-| 活鱼实例分割（EXP-002） | `segment` | `yolo26n-seg.pt` | 公开水下鱼掩码（USIS10K 一类） | 刘浩洋 |
-| 超参、EMA/Cosine、水下增强 | 两者皆可 | 沿用上表 | 同上 | 姜瀚镇 |
-| 数据集版本、划分、标注规范 | — | — | — | 潘宇恒 |
+刘浩洋已经提交了本目录的 YOLO26 检测/分割共享 baseline 框架，包括配置校验、训练/评估/导出脚本、数据转换和 CPU smoke 测试。这个历史事实需要保留，但不把后续工作永久分配给刘浩洋。
+
+模型组三人共同维护“模型训练/图像识别总模块”，当前拆成两个业务子模块和四类横向能力：
+
+| 模块 | 当前工作边界 | 当前参考配置/产物 | 主责规则 |
+|---|---|---|---|
+| 正常鱼类分割 | `live_fish` 检测/实例分割、掩码质量、分割大小基础 | `configs/exp-002-usis10k-seg.yaml` | 每个迭代由 Issue 临时认领，可多人协作 |
+| 死鱼识别 | `dead_fish` 检测/识别、健康状态、疑似死亡和误报漏报 | `configs/exp-001-ras-mortdb.yaml` | 先完成识别口径，再决定检测/分类/规则组合 |
+| 训练策略与超参数 | learning rate、epoch、batch、imgsz、weight、EMA、Cosine、warmup、模型层调整 | 新建 `configs/exp-00X-*.yaml` | 属于横向能力，不固定给某一个人 |
+| 水下数据增强与处理 | 颜色、浑浊、反光、折射、低照度、遮挡和数据处理策略 | 在实验配置中记录增强参数 | 与两个业务子模块共享，必须记录对照实验 |
+| 评估与推理交付 | 指标、固定样例、权重导出、结果契约和视频侧验证 | `eval-2.0`、run 产物 | 可由任一成员认领，接口变化需通知程鹏炜 |
+
+初始主责只是当前 Issue 的协调人，不是永久职责。每个 Issue/PR 必须写清 `业务模块`、`横向能力`、`初始主责`、`协作人` 和 `交付物`；分工变化在 Issue 中记录即可。人工标注不作为专门分工，团队只维护数据来源、已有标签格式、版本、划分和质量检查。
+
+两个业务子模块遵循同一套训练规范：Python 3.10/AutoDL 环境记录、固定 seed、数据版本、按视频/池塘/批次切分、单变量实验、统一评估、权重哈希、固定样例和 PNG 证据。模块详细设计见：
+
+- `docs/design/modules/model-image-understanding.md`
+- `docs/design/modules/live-fish-segmentation.md`
+- `docs/design/modules/dead-fish-recognition.md`
+- `docs/design/modules/model-training-strategy.md`
+- `docs/design/modules/underwater-data-processing.md`
 
 类别只有两个，顺序就是 YOLO 的类别 id：
 

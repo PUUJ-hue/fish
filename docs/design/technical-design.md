@@ -127,6 +127,23 @@ GET  /api/v1/analysis-jobs/:id
 
 模型服务把每次推理视为不可变任务：输入视频、模型版本和参数固定后，输出目录由任务编号和 attempt 编号决定；重试不能覆盖上一次的输出。
 
+### 3.4 模型训练/图像识别业务模块
+
+模型训练不是按个人固定职责拆分，而是按业务模块和横向能力协作。当前总模块下有两个业务子模块：
+
+- **正常鱼类分割**：识别 `live_fish`，输出检测框和实例掩码，为跟踪、数量统计、大小估计提供输入。
+- **死鱼识别**：识别 `dead_fish` 或疑似死亡状态，输出框、置信度和健康状态；首版不要求死鱼掩码。
+
+横向能力包括训练策略与超参数、水下数据增强与处理、评估与推理交付。模型成员可以跨模块认领，初始主责以 Issue/PR 为准，可以随迭代变更。刘浩洋已提交 `training/` 的 YOLO26 共享 baseline 框架，后续业务主责不因此固定。
+
+两个业务子模块和横向能力各自的详细设计放在 `docs/design/modules/`，每项模型工作在 Issue/PR 和工作报告中写明模块归属、初始主责、协作人和对应设计文件：
+
+- [模型训练/图像识别总模块](modules/model-image-understanding.md)
+- [正常鱼类分割](modules/live-fish-segmentation.md)
+- [死鱼识别](modules/dead-fish-recognition.md)
+- [训练策略与超参数](modules/model-training-strategy.md)
+- [水下数据增强与处理](modules/underwater-data-processing.md)
+
 ## 4. 页面改造导致的变动
 
 ### 4.1 账号与任务工作台

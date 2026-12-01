@@ -26,6 +26,25 @@ description: Use for fish dataset selection, dead-fish labels, AutoDL training, 
 - 按视频、池塘或拍摄批次切分 train/val/test，防止相邻帧泄漏。
 - 数据下载、清洗、标注和升级都要登记版本、许可证、哈希、统计和工作报告。
 
+## 模块和分工
+
+模型成员共同维护一个“模型训练/图像识别总模块”，下设两个业务子模块：
+
+- 正常鱼类分割：`live_fish` 的检测/实例分割、掩码质量和大小基础。
+- 死鱼识别：`dead_fish` 的检测/识别、`LIVE`/`SUSPECTED_DEAD`/`UNCERTAIN` 状态、误报漏报和复核口径。
+
+训练策略与超参数、水下数据增强与处理、评估与推理交付是横向能力，任何模型成员都可以认领或协作。刘浩洋已经提交 `training/` 的 YOLO26 共享 baseline 框架，但这不代表后续业务模块永久归他负责。
+
+具体分工以 Issue/PR 为准，每项工作写明 `业务模块`、`横向能力`、`初始主责`、`协作人` 和 `交付物`。主责可以调整，一个人可以参与多个模块，多个成员也可以共同维护一个模块。人工标注不作为固定岗位；只要求登记数据来源、已有标签格式、版本、划分和质量检查。
+
+模块详细设计：
+
+- `docs/design/modules/model-image-understanding.md`
+- `docs/design/modules/live-fish-segmentation.md`
+- `docs/design/modules/dead-fish-recognition.md`
+- `docs/design/modules/model-training-strategy.md`
+- `docs/design/modules/underwater-data-processing.md`
+
 ## AutoDL 实验
 
 1. 使用 Conda `fish-py310`、Python 3.10，记录 GPU、CUDA、PyTorch 和依赖版本。
