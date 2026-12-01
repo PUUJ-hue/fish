@@ -41,17 +41,19 @@
 - 健康状态和死鱼标记属于模型推断，页面必须显示置信度和人工复核提示。
 - “当前数量”是单帧检测数量；“视频内鱼数量”应使用跟踪轨迹去重，两个指标不能混用。
 
-### 1.5 当前基础框架实现状态
+### 1.5 当前实现状态
 
-当前分支已完成第一阶段 TypeScript 基础框架，代码位于 `apps/web`、`apps/api` 和 `packages/contracts`：
+第一版 TypeScript 前后端骨架 + 第二版后端持久化已完成：
 
-- Web 已提供视频选择、提交、创建分析任务和任务排队状态展示。
-- API 已提供健康检查、注册/登录、视频元数据创建、分析任务创建和任务查询。
-- 共享契约已定义用户、视频资产、分析任务和错误响应的基础 schema。
-- 当前数据存储为内存实现；视频文件不落对象存储，任务创建后保持 `QUEUED`，不会伪造模型结果。
-- 当前 `x-user-id` 只用于开发联调，正式环境必须替换为 JWT Guard、数据库和角色权限。
+- Web 已提供登录/注册、视频上传、创建分析任务和任务状态展示（页面改造仍属后续前端 PR）。
+- API 已切到 MySQL（TypeORM 迁移 + 种子），提供健康检查、JWT 登录注册改密、视频上传/列表/下载、分析任务状态机、报告查询、管理员接口和 worker 内部协议。
+- 登录态为 JWT + 角色守卫：`x-user-id` 开发头已移除，受保护接口无 token 返回 401，越权返回 403。
+- 视频按 `MAX_UPLOAD_MB` 校验后落盘到 `STORAGE_DIR/uploads/`，原始视频与结果产物分目录，重试不覆盖原始文件。
+- 任务表 + attempt 表支撑“Python worker + MySQL 任务表”的调度方式，协议见 [模型服务任务协议](model-service-protocol.md)。
+- 时长/分辨率/帧率由 worker 用 FFprobe 探测后回填，后端不猜测。
+- 模型推断本身尚未实现：没有 worker 时任务停在 `QUEUED`，任何页面都不会伪造检测结果。
 
-本节描述的是已落地的 MVP 骨架；后续数据库、对象存储、队列、Python worker 和报告接口仍按本文后续章节接入。
+下一阶段：实现 `services/model-service`（解码、抽帧、推理、叠加渲染），并接入结果视频播放和报告页面。
 
 ## 2. 系统边界与主要流程
 
@@ -82,15 +84,47 @@ flowchart TD
 ### 3.0 当前已落地的 API 路由
 
 ```text
-GET  /api/v1/health
-POST /api/v1/auth/register
-POST /api/v1/auth/login
-POST /api/v1/videos
-POST /api/v1/analysis-jobs
-GET  /api/v1/analysis-jobs/:id
+GET    /api/v1/health
+
+POST   /api/v1/auth/register
+POST   /api/v1/auth/login
+GET    /api/v1/auth/me
+PATCH  /api/v1/auth/password
+
+POST   /api/v1/videos                       # multipart 上传或元信息登记
+GET    /api/v1/videos                       # 分页 + status 过滤
+GET    /api/v1/videos/:id
+GET    /api/v1/videos/:id/file              # 原始视频，支持 Range
+DELETE /api/v1/videos/:id                   # 软删除
+
+POST   /api/v1/analysis-jobs
+GET    /api/v1/analysis-jobs
+GET    /api/v1/analysis-jobs/:id
+GET    /api/v1/analysis-jobs/:id/attempts
+GET    /api/v1/analysis-jobs/:id/report
+POST   /api/v1/analysis-jobs/:id/cancel
+
+GET    /api/v1/admin/users
+PATCH  /api/v1/admin/users/:id/status
+GET    /api/v1/admin/jobs
+POST   /api/v1/admin/jobs/:id/retry
+POST   /api/v1/admin/jobs/:id/cancel
+GET    /api/v1/admin/system/summary
+GET    /api/v1/admin/model-versions
+POST   /api/v1/admin/model-versions
+PATCH  /api/v1/admin/model-versions/:id/default
+PATCH  /api/v1/admin/model-versions/:id/retire
+
+POST   /api/v1/internal/worker/jobs/claim          # Python worker 领取任务（X-Worker-Token）
+POST   /api/v1/internal/worker/videos/probe
+POST   /api/v1/internal/worker/jobs/:id/progress
+POST   /api/v1/internal/worker/jobs/:id/result
+GET    /api/v1/internal/worker/jobs/:id/artifacts/:name
 ```
 
-上传接口接收 `multipart/form-data` 的 `file` 字段；开发期也允许用 `fileName`、`sizeBytes` 和 `durationMs` 传入元数据，便于服务测试。任务接口只创建任务记录，模型处理由后续 Python worker 消费。
+除 `/health`、`/auth/register`、`/auth/login` 和 `/internal/worker/**`，所有接口都需要 `Authorization: Bearer <JWT>`；`/admin/**` 还要求 `ADMIN` 角色。worker 内部接口用 `X-Worker-Token`，协议细节见 [模型服务任务协议](model-service-protocol.md)。
+
+上传接口接收 `multipart/form-data` 的 `file` 字段；联调时也允许用 `fileName`、`sizeBytes` 和 `durationMs` 传入元信息。错误统一返回 `{ code, message }`。
 
 ### 3.1 前端模块
 
@@ -105,13 +139,20 @@ GET  /api/v1/analysis-jobs/:id
 
 ### 3.2 TypeScript 业务后端模块
 
-- `auth`：用户、角色、登录态和权限。
-- `asset`：视频文件元信息、对象存储适配、下载权限。
-- `analysis`：分析任务状态机、参数快照、重试和取消。
-- `model`：模型版本、启用状态和适用范围。
-- `report`：结构化结果聚合和报告查询。
-- `admin`：管理员查询和运维操作。
-- `integration`：与 Python 模型服务的 HTTP/任务协议。
+代码目录（NestJS 11 + TypeORM 1 + MySQL 8）：
+
+- `auth`：用户、角色、登录态、改密；JWT Guard 全局生效，`@Public()` 显式放行；每次请求回查数据库，禁用账号立即失效。
+- `users`：用户实体与状态（`ACTIVE`/`DISABLED`），密码只存 bcrypt hash。
+- `videos`：上传校验、落盘、sha256、元信息、软删除、Range 下载；`StorageService` 负责相对 storageKey 与绝对路径转换，禁止越界。
+- `analysis-jobs`：任务状态机、参数快照、attempt 列表、用户取消、管理员重试；非法流转返回 409。
+- `reports`：结构化报告落库，一任务一份，不同 attempt 不能覆盖。
+- `model-versions`：模型版本登记、默认生产模型唯一、退役规则。
+- `admin`：用户禁用/恢复、任务查询/重试/取消、系统状态摘要（队列、worker 心跳、存储占用）。
+- `worker`：`/internal/worker/**` 协议，`FOR UPDATE SKIP LOCKED` 领取、租约回收、attempt 幂等。
+- `database`：TypeORM DataSource、手写迁移、幂等种子（管理员账号）。
+- `common`：统一错误体 `{ code, message }`、zod 校验、全局异常过滤器（含上传超限）。
+
+数据表：`users`、`videos`、`analysis_jobs`、`job_attempts`、`reports`、`model_versions`。迁移脚本手写 DDL，不使用 `synchronize` 建表；开发可临时开 `DB_SYNCHRONIZE=true`，生产必须执行迁移。
 
 后端不解析模型权重，不把 Python 训练代码复制到 TypeScript 工程。若启用 Agent，Agent 作为独立服务接入，不改变核心业务后端边界。
 

@@ -56,7 +56,27 @@ pnpm install --registry=https://registry.npmjs.org
 
 - Web：`http://localhost:5173`
 - API：`http://localhost:3001/api/v1/health`
-- API 当前使用内存存储，重启后用户、视频元数据和任务会清空；这是 MVP 骨架，不是生产实现。
+
+### 数据库与本地环境
+
+后端已切到 MySQL（TypeORM + 手写迁移）。本地可以用 docker 起一个 MySQL 8：
+
+```powershell
+docker run -d --name mysql-test -p 3306:3306 -e MYSQL_ROOT_PASSWORD=123456 -e MYSQL_DATABASE=coursedb mysql:8.0
+docker exec mysql-test mysql -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS fish CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+```
+
+复制 `.env.example` 为 `.env`（已被 `.gitignore` 忽略，禁止提交真实密码），按本机情况调整后执行：
+
+```powershell
+pnpm --filter @fish/api db:migrate   # 建表
+pnpm --filter @fish/api db:seed      # 创建管理员账号（默认 admin / ChangeMe123!，登录后立刻改密码）
+pnpm dev                             # 启动 web + api
+```
+
+- `apps/api` 的开发脚本是 `tsc --watch` + `node --watch`，不用 `tsx`：esbuild 不支持 `emitDecoratorMetadata`，Nest 依赖注入会拿不到构造函数类型。
+- `packages/contracts` 的 `exports` 指向 `dist`，所以 `pnpm build`/`pnpm dev` 前需要先构建 contracts；`pnpm typecheck` 和 `pnpm dev` 已按顺序处理。
+- 上传的原始视频写到 `STORAGE_DIR/uploads/`，worker 产物写到 `STORAGE_DIR/results/<jobId>/<attemptId>/`，两者都在 `.gitignore` 内。
 
 验证命令：
 
@@ -66,7 +86,7 @@ pnpm typecheck
 pnpm build
 ```
 
-目前已提供：共享 Zod 契约、注册/登录服务骨架、视频元数据上传接口、分析任务创建/查询接口、React 上传工作台和任务状态展示。对象存储、数据库、队列、Python 模型回调、带框视频生成和汇总报告将在后续 Issue/PR 中接入。
+目前已提供：共享 Zod 契约、JWT 登录注册改密、视频上传落盘与 Range 下载、分析任务状态机与 attempt、报告查询、管理员接口（用户/任务/模型版本/系统摘要）、Python worker 内部协议（领取、探测、进度、结果）。模型推断仍由后续 `services/model-service` 实现，协议见 [docs/design/model-service-protocol.md](docs/design/model-service-protocol.md)。
 
 ## 新成员使用方式
 
