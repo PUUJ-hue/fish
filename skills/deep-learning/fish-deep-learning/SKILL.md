@@ -55,7 +55,7 @@ training/
 3. **实验记录一实验一文件**：`docs/model/EXP-NNN-<短名>.md`，写明模块代号、数据集版本、配置路径、命令和指标。
 4. **数据版本只追加**：`docs/datasets/dataset-registry.md` 登记新版本，不改已有条目。
 5. **不跨目录改代码**：需要别人配合就在 Issue 里说，由主责改，不要直接 edit 对方文件夹。
-6. **共享内核单独 PR**：动 `framework/`、`scripts/`、`tests/` 时，一个 PR 只做这一件事，并邀请三个模块主责 review。
+6. **共享内核单独 PR**：动 `framework/`、`tools/`、`tests/` 时，一个 PR 只做这一件事，并邀请三个模块主责 review。
 
 ## 控制程序用法
 

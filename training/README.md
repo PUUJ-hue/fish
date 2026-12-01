@@ -88,9 +88,21 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 
 ## 运行前
 
-- 共享内核的脚本入口仍然可用：`python training/scripts/train.py --config ...`（等价于控制程序的 train 动作，用于调试）。
-- 依赖见 `requirements.txt`；本地没有 GPU 时只能跑配置/数据转换相关测试：
-  `python -m pytest training/tests`。
+- 训练/评估/导出统一用控制程序（没有第二套入口）：
+
+  ```powershell
+  python training/control/run.py --module cls --action train --config training/configs/exp-001-ras-mortdb.yaml
+  python training/control/run.py --module cls --action evaluate --weights runs/cls/exp-001/weights/best.pt
+  python training/control/run.py --module cls --action export --weights runs/cls/exp-001/weights/best.pt
+  ```
+
+- 数据准备工具在 `tools/`（不是训练入口）：`prepare_ras_mortdb.py`（转数据集）、`make_smoke_dataset.py`（合成 smoke 数据）、`fast_download.py`（下载）。
+- 依赖见 `requirements.txt`；本地没有 GPU 时跑内核测试与接口自检：
+
+  ```powershell
+  python -m pytest training/tests            # 有 pytest 时
+  python training/tests/test_module_contract.py   # 无 pytest 也能跑
+  ```
 
 模块详细设计（`docs/design/modules/`）：
 

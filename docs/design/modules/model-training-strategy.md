@@ -18,8 +18,8 @@
 | `framework/fish_train/seed.py` / `envinfo.py` | 随机种子、环境信息采集 | 内核维护者 |
 | `framework/fish_train/engine/` | `train` / `evaluate` / `export_onnx` / run 目录与证据落盘 | 内核维护者 |
 | `framework/fish_train/datasets/` | RAS-MortDB 等格式转换、源图键、`data.yaml` 生成 | 内核维护者 |
-| `scripts/` | 底层调试脚本（`train.py`、`evaluate.py`、`export.py`、`run_all.sh`），入口已由 `control/run.py` 承担 | 内核维护者 |
-| `tests/` | 配置、覆盖、CSV、数据转换测试 | 内核维护者 |
+| `tools/` | 数据准备工具：`prepare_ras_mortdb.py`（RAS-MortDB 转 YOLO）、`make_smoke_dataset.py`（合成 smoke 数据）、`fast_download.py`（下载）、`_path.py`（把内核加进 sys.path 的 shim） | 内核维护者 |
+| `tests/` | 内核回归测试（配置、覆盖、CSV、数据转换）+ 模块接口契约自检 | 内核维护者 |
 | `configs/exp-001-*`、`configs/exp-002-*`、`configs/smoke*` | 共享基线配置（保留原位，历史引用不失效） | 内核维护者 |
 
 ## 3. 现有能力（已实现）

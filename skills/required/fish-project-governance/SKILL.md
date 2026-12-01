@@ -33,7 +33,7 @@ description: Use for every fish repository task that creates or changes an Issue
 - 分支名带模块代号：`train/cls-<短名>`（活鱼死鱼二分类）、`train/seg-<短名>`（活鱼实例分割）、`train/underwater-<短名>`（水下数据）；纯文档用 `docs/<短名>`。
 - 合并顺序：个人分支 → `main`（仓库维护者合并），中间没有第二层集成分支。
 - `model/framework` 已归档只读：不再从它开分支，新工作不要往它推送；历史提交仍可查。
-- 改共享内核（`training/framework/fish_train/{config.py,labels.py,engine/,datasets/}`、`training/scripts/`、`training/tests/`）时单独开 PR，写明对另外两个模块的影响，并由内核维护者 review。
+- 改共享内核（`training/framework/fish_train/{config.py,labels.py,engine/,datasets/}`、`training/tools/`、`training/tests/`）时单独开 PR，写明对另外两个模块的影响，并由内核维护者 review。
 - 非模型组的工作同样从 `main` 开分支，规则一致。
 
 ## 分支示例
