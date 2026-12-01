@@ -1,77 +1,102 @@
 # training：YOLO26 鱼类检测/分割训练工程
 
-AutoDL 上的训练工程，基于 Ultralytics YOLO26。**同一套共享框架同时支持检测和分割**，用
-`task` 切换；三个模块用不同的配置和命令行参数跑各自的实验。
+AutoDL 上的训练工程，基于 Ultralytics YOLO26。**一套共享内核 + 三个功能模块 + 一个控制程序**；
+每个功能模块是一个独立文件夹，只暴露接口，模块之间不互相 import。
 
 推理服务（`services/model-service`）复用这里的数据类别和评估口径，但不在这里实现。
 
-## 三个模块（一人一个，按文件夹隔离）
-
-| 代号 | 模块 | 文件夹 | 初始主责建议 |
-|---|---|---|---|
-| `cls` | 活鱼死鱼二分类（检测） | [`modules/classification/`](./modules/classification/README.md) | 刘浩洋（已提交基线框架） |
-| `seg` | 活鱼实例分割 | [`modules/segmentation/`](./modules/segmentation/README.md) | 潘宇恒 |
-| `aug` | 水下数据增强与处理算法 | [`modules/augmentation/`](./modules/augmentation/README.md) | 姜瀚镇 |
-
-主责可变，以 Issue 认领为准。每个模块的 README 写明自己的边界、目录、配置前缀和评估要求；
-**改代码只碰自己的模块文件夹**，共享框架只读。
-
-## 共享框架（只读，改动需要跨模块 PR）
+## 结构
 
 ```text
-src/fish_train/
-├─ config.py      # 配置结构与校验、CLI 覆盖
-├─ labels.py      # 类别契约：live_fish=0、dead_fish=1
-├─ seed.py        # 随机种子
-├─ envinfo.py     # 环境信息采集
-├─ engine/        # train / evaluate / export / run 循环
-└─ datasets/      # RAS-MortDB 等数据转换公共逻辑
-scripts/          # 共享入口：train.py / evaluate.py / export.py / run_all.sh
-tests/            # 配置、覆盖、CSV、数据转换测试
+training/
+├─ framework/                 # 共享内核（只读）：配置、类别契约、训练/评估/导出循环、数据转换
+│  └─ fish_train/
+├─ modules/                   # 功能模块：一个模块 = 一个主文件夹 = 一套接口
+│  ├─ classification/         # cls   活鱼死鱼二分类      （主责：姜瀚镇）
+│  │  ├─ api.py
+│  │  ├─ configs/
+│  │  └─ README.md
+│  ├─ segmentation/           # seg   活鱼实例分割        （主责：刘浩洋）
+│  │  ├─ api.py
+│  │  ├─ configs/
+│  │  └─ README.md
+│  └─ underwater/             # underwater 水下数据        （主责：潘宇恒，目前只有接口声明）
+│     ├─ api.py
+│     ├─ configs/
+│     └─ README.md
+├─ control/                   # 控制程序：按模块代号加载接口并调度（模块之间不互相 import）
+│  └─ run.py
+├─ configs/                   # 共享基线配置（exp-001 二分类、exp-002 分割、smoke）
+├─ scripts/                   # 共享脚本（底层工具，属于内核侧）
+├─ tests/                     # 内核测试
+└─ requirements.txt
 ```
 
-这些是三个模块的共同依赖，由框架维护者（当前为提交者刘浩洋）负责；其他模块**只读**。
-需要改（例如给 `aug` 加增强钩子、给 `cls` 加指标输出）时，单独开 PR，写明对另外两个模块的影响，并邀请对应主责 review。
+## 隔离与接口化（设计原则）
 
-## 松耦合规则
+1. **一个功能模块 = 一个主文件夹**，只通过 `api.py` 对外暴露能力。
+2. **模块之间不互相 import**；需要跨模块的动作由 `control/run.py` 调用接口完成。
+3. **共享内核对模块只读**：`framework/fish_train/` 不含业务逻辑，模块不能改它；要改单独 PR。
+4. **模块之间通过数据契约协作**：`underwater` 只产出数据集版本 + manifest，`cls`/`seg` 在自己配置里引用数据路径。
 
-1. **分支**：`train/<cls|seg|aug>-<短名>`，直接从最新 `main` 开，PR 直接对 `main`。
+### 统一接口契约
+
+每个模块的 `api.py` 必须提供：
+
+```python
+MODULE          # 模块代号，必须与控制程序注册表一致
+TITLE / OWNER / TASK
+describe()                                  # -> dict
+load_config(config_path=None, overrides=None)  # -> Config
+train(config)                               # -> dict
+evaluate(config, weights, split=None)       # -> dict
+export(weights, output=None, **kwargs)      # -> dict
+```
+
+`underwater` 是数据模块，`train/evaluate/export` 声明为不支持并抛 `NotImplementedError`，
+由控制程序的 `--list`/`describe` 显示其 `status: not_implemented`。
+
+### 控制程序
+
+```powershell
+python training/control/run.py --list
+python training/control/run.py --module cls --action dry-run
+python training/control/run.py --module seg --action train --config training/configs/exp-002-usis10k-seg.yaml
+python training/control/run.py --module cls --action train --override train.epochs=20
+python training/control/run.py --module cls --action evaluate --weights runs/cls/exp-001/weights/best.pt
+```
+
+新增模块只改 `control/run.py` 里的 `MODULES` 注册表，不动调度逻辑。
+
+## 分支与防覆盖规则
+
+1. **分支**：`train/<cls|seg|underwater>-<短名>`，直接从最新 `main` 开，PR 直接对 `main`。
    `model/framework` 已归档只读，不再作为起点。
 2. **配置**：一实验一文件，放本模块 `configs/<module>-NNN-*.yaml`，禁止追加到别人的配置。
-   现有 `configs/exp-001-ras-mortdb.yaml`（二分类）、`configs/exp-002-usis10k-seg.yaml`（分割）作为基线保留，新实验按模块前缀命名。
-3. **结果**：`runs/<cls|seg|aug>/<exp-id>/`，不要写进别人的 run 目录。
-4. **实验记录**：`docs/model/EXP-NNN-<短名>.md`，一实验一文件，写明模块代号、数据集版本、配置路径、命令和指标。
-5. **数据版本**：`docs/datasets/dataset-registry.md` 只追加，不改已有条目；增强产物登记为新版本或 manifest。
-6. **跨模块改动**：需要改共享框架或别人的模块时，先开 Issue 说明，由对方主责改，不直接 edit。
+   现有 `configs/exp-001-ras-mortdb.yaml`（二分类）、`configs/exp-002-usis10k-seg.yaml`（分割）是共享基线，保留原位。
+3. **结果**：`runs/<cls|seg|underwater>/<exp-id>/`，不要写进别人的 run 目录。
+4. **实验记录**：`docs/model/EXP-NNN-<短名>.md`，一实验一文件，写明模块代号。
+5. **数据版本**：`docs/datasets/dataset-registry.md` 只追加，不改已有条目。
+6. **跨模块改动**：先开 Issue 说明，由对方主责改，不直接 edit 对方的文件夹。
 
-## 类别契约（固定，不要各模块各写一套）
+## 类别契约（固定）
 
 - `live_fish`（0）：活鱼，二分类检测 + 分割。
 - `dead_fish`（1）：死鱼，只检测，**永远不输出掩码**。
 
-分割模型只在活鱼上有掩码监督；落地时检测先出框，只有 `live_fish` 的框送进分割模型。
-类别顺序由 `src/fish_train/labels.py` 统一提供，`data.yaml` 的 `names` 必须一致，禁止按字母序猜。
+类别顺序由 `framework/fish_train/labels.py` 统一提供，`data.yaml` 的 `names` 必须一致，禁止按字母序猜。
 
-## 目录
+## 运行前
 
-```text
-training/
-├─ modules/                    # 三个模块的工作空间（每个模块一个文件夹）
-│  ├─ classification/          # cls：二分类
-│  ├─ segmentation/            # seg：分割
-│  └─ augmentation/            # aug：水下算法
-├─ configs/                    # 共享基线配置（exp-001 二分类、exp-002 分割、smoke）
-├─ scripts/                    # 共享入口脚本
-├─ src/fish_train/             # 共享框架（只读）
-├─ tests/                      # 共享框架测试
-└─ requirements.txt
-```
+- 共享内核的脚本入口仍然可用：`python training/scripts/train.py --config ...`（等价于控制程序的 train 动作，用于调试）。
+- 依赖见 `requirements.txt`；本地没有 GPU 时只能跑配置/数据转换相关测试：
+  `python -m pytest training/tests`。
 
 模块详细设计（`docs/design/modules/`）：
 
-- `model-image-understanding.md`（总模块）
+- `model-image-understanding.md`（总模块与接口化架构）
 - `live-dead-classification.md`（`cls`）
 - `live-fish-segmentation.md`（`seg`）
-- `underwater-data-processing.md`（`aug`）
-- `model-training-strategy.md`（共享框架与调参规范）
+- `underwater-data-processing.md`（`underwater`）
+- `model-training-strategy.md`（共享内核与调参规范）
 - `dead-fish-recognition.md`（历史，已并入 `cls`）

@@ -178,30 +178,32 @@ GET    /api/v1/internal/worker/jobs/:id/artifacts/:name
 
 ### 3.4 模型训练/图像识别业务模块
 
-模型工作拆成**三个低耦合模块**，每个模块一个文件夹（`training/modules/<module>/`），各有一名初始主责（可变更），共享同一套环境、配置、数据版本、实验记录和评估口径：
+模型工作拆成**三个功能模块**，一个模块一个主文件夹、只暴露 `api.py` 接口，各有一名初始主责（可变更），共享同一套环境、配置、数据版本、实验记录和评估口径：
 
 ```text
 模型训练/图像识别总模块
-├─ cls  活鱼死鱼二分类   training/modules/classification/
-├─ seg  活鱼实例分割     training/modules/segmentation/
-└─ aug  水下算法         training/modules/augmentation/
+├─ cls        活鱼死鱼二分类    training/modules/classification/   （主责：姜瀚镇）
+├─ seg        活鱼实例分割      training/modules/segmentation/     （主责：刘浩洋）
+├─ underwater 水下数据          training/modules/underwater/       （主责：潘宇恒）
+├─ framework/ 共享内核（只读）  training/framework/fish_train/
+└─ control/   控制程序          training/control/run.py
 ```
 
-- **`cls`**：`live_fish` / `dead_fish` 二分类（`task: detect`）的配置、数据转换与校验、类别级指标、死鱼误报漏报和场景分层评估。已由刘浩洋提交基线框架与 EXP-001。
-- **`seg`**：`live_fish` 实例分割（`task: segment`）的配置、掩码质量与后处理、box+mask 指标、分割结构与预训练权重。基线配置为 `exp-002-usis10k-seg.yaml`。
-- **`aug`**：水下颜色、浑浊、反光、折射、低照度、遮挡增强与数据处理策略；默认走离线数据版本，不改训练核心代码。
+- **`cls`**：`live_fish` / `dead_fish` 二分类（`task: detect`）的配置、数据转换与校验、类别级指标、死鱼误报漏报和场景分层评估。基线由刘浩洋提交（EXP-001）。
+- **`seg`**：`live_fish` 实例分割（`task: segment`）的配置、掩码质量与后处理、box+mask 指标、分割结构与预训练权重；与 `cls` 共用同一套内核和接口形状。
+- **`underwater`**：水下数据清洗、增强算法、数据集版本与 manifest；当前只有接口声明（`status: not_implemented`），只做数据不做训练。
 
-共享框架 `training/src/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）、`training/scripts/`、`training/tests/` 和基线配置由框架维护者负责，三个模块只读；要改必须单独 PR。
+**隔离与接口化**：模块之间**不互相 import**，跨模块动作由 `training/control/run.py` 调用各模块 `api.py` 的 `describe`/`load_config`/`train`/`evaluate`/`export`；模块之间只通过数据契约协作（`underwater` 产出数据集版本，`cls`/`seg` 引用路径）。共享内核 `training/framework/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）以及 `scripts/`、`tests/`、基线配置对模块只读，改动必须单独 PR。
 
-防覆盖约定：分支 `train/<cls|seg|aug>-<短名>` 直接从 `main` 开、PR 直对 `main`；配置一实验一文件（`modules/<module>/configs/<cls|seg|aug>-NNN-*.yaml`）；结果目录 `runs/<cls|seg|aug>/<exp-id>/`；跨模块改动单独 PR。`model/framework` 已归档只读。
+防覆盖约定：分支 `train/<cls|seg|underwater>-<短名>` 直接从 `main` 开、PR 直对 `main`；配置一实验一文件（`modules/<module>/configs/<cls|seg>-NNN-*.yaml`）；结果目录 `runs/<cls|seg|underwater>/<exp-id>/`；跨模块改动单独 PR。`model/framework` 已归档只读。
 
 模块详细设计：
 
 - [模型训练/图像识别总模块](modules/model-image-understanding.md)
 - [活鱼死鱼二分类（cls）](modules/live-dead-classification.md)
 - [活鱼实例分割（seg）](modules/live-fish-segmentation.md)
-- [水下算法（aug）](modules/underwater-data-processing.md)
-- [共享训练框架与调参规范](modules/model-training-strategy.md)
+- [水下数据（underwater）](modules/underwater-data-processing.md)
+- [共享内核与调参规范](modules/model-training-strategy.md)
 - [历史：死鱼识别](modules/dead-fish-recognition.md)（已并入 `cls`，仅作参考）
 
 ## 4. 页面改造导致的变动

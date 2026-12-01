@@ -6,36 +6,43 @@
 
 | 成员 | 当前可参与范围 | 已知状态/初始建议 | 必须交付 |
 |---|---|---|---|
-| 程鹏炜 | 前端、后端、部署、测试、模型接口协调 | 负责把模型输入/输出、任务状态和部署约束写清楚，不单方面决定模型指标 | 页面/API、任务状态机、环境说明、联调和发布验收 |
-| 刘浩洋 | `cls`：活鱼/死鱼二分类（配置、数据转换与校验、类别级指标、误报漏报、分层评估）+ 共享训练框架维护 | 已提交 `training/` 框架和 EXP-001 二分类基线；初始建议主责 `cls`，并作为共享框架维护人 | `cls` 模块配置与评估、基线维护、实验记录和工作报告 |
-| 潘宇恒 | `seg`：活鱼实例分割（分割配置、掩码质量与后处理、box+mask 指标、结构与预训练权重） | 初始建议主责 `seg`；复用共享框架和 `labels.py` 类别契约 | `seg` 模块配置与评估、实验记录和工作报告 |
-| 姜瀚镇 | `aug`：水下算法（颜色/浑浊/反光/折射/低照度/遮挡增强、清洗与数据版本、对照实验） | 初始建议主责 `aug`；默认走离线增强，不改共享框架 | `aug` 模块算法与数据版本、对照实验和工作报告 |
+| 程鹏炜 | 前端、后端、部署、测试、模型接口协调 | 负责模块接口契约、控制程序与任务状态约束，不单方面决定模型指标 | 页面/API、任务状态机、接口契约文档、联调和发布验收 |
+| 姜瀚镇 | `cls`：活鱼/死鱼二分类接口实现（配置、数据转换与校验、类别级指标、误报漏报、分层评估） | 二分类基线代码由刘浩洋提交；初始建议主责 `cls` | `cls` 模块 `api.py`、配置与评估、实验记录和工作报告 |
+| 刘浩洋 | `seg`：活鱼实例分割接口实现（分割配置、掩码质量与后处理、box+mask 指标、结构与预训练权重）+ 共享内核维护 | 已提交 YOLO26 内核、二分类基线（EXP-001）；初始建议主责 `seg`，并维护 `training/framework/` | `seg` 模块 `api.py`、配置与评估、内核维护、实验记录和工作报告 |
+| 潘宇恒 | `underwater`：水下数据接口（清洗、增强算法、数据集版本与 manifest） | 初始建议主责 `underwater`；当前只有接口声明，尚未实现 | 数据版本、manifest、对照实验和工作报告 |
 
 模型组三人各主责一个模块，主责可变（以 Issue/PR 为准）。人工标注不作为单独岗位分工；团队只要求记录数据来源、已有标签格式、版本、划分和质量检查。
 
 ### 1.1 模型训练/图像识别总模块
 
-所有模型工作都归入“模型训练/图像识别总模块”，统一遵循同一套环境、配置、数据版本、实验记录、评估口径和截图证据规范。总模块下**只分三个低耦合模块，每个模块一个文件夹**：
+所有模型工作都归入“模型训练/图像识别总模块”，统一遵循同一套环境、配置、数据版本、实验记录、评估口径和截图证据规范。
+
+**核心原则：一个功能模块 = 一个主文件夹 = 一套接口；模块之间不互相 import，跨模块调度由独立控制程序完成。**
 
 ```text
 模型训练/图像识别总模块
-├─ cls  活鱼死鱼二分类   training/modules/classification/
-├─ seg  活鱼实例分割     training/modules/segmentation/
-└─ aug  水下算法         training/modules/augmentation/
+├─ cls        活鱼死鱼二分类    training/modules/classification/   （主责：姜瀚镇）
+├─ seg        活鱼实例分割      training/modules/segmentation/     （主责：刘浩洋）
+├─ underwater 水下数据          training/modules/underwater/       （主责：潘宇恒）
+├─ framework/ 共享内核（只读）  training/framework/fish_train/
+└─ control/   控制程序          training/control/run.py
 ```
 
-共享框架 `training/src/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）、`training/scripts/`、`training/tests/` 和基线配置属于三个模块的共同依赖，由框架维护者负责，其他模块**只读**。
+隔离规则：
 
-`cls`、`seg`、`aug` 各自只改自己的文件夹；需要新增扩展点（如在线增强钩子、分类指标输出）时，单独开跨模块 PR，写明对另外两个模块的影响，并由框架维护者 review。
+1. 每个模块只通过 `modules/<module>/api.py` 暴露 `describe`/`load_config`/`train`/`evaluate`/`export`；内部实现与目录自行决定。
+2. 模块之间**不互相 import**；跨模块动作由 `training/control/run.py` 调用接口完成，新增模块只改控制程序的 `MODULES` 注册表。
+3. 共享内核 `training/framework/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）以及 `scripts/`、`tests/`、基线配置：模块只读；改动单独 PR 并说明对三个模块的影响。
+4. 模块之间只通过数据契约协作：`underwater` 产出数据集版本 + manifest，`cls`/`seg` 在配置里引用路径，不复制对方代码。
 
 ### 1.2 模块认领和变更
 
-1. 每项模型工作在 Issue 中填写 `业务模块`（`cls`/`seg`/`aug`）、`初始主责`、`协作人` 和 `交付物`。
+1. 每项模型工作在 Issue 中填写 `业务模块`（`cls`/`seg`/`underwater`）、`初始主责`、`协作人` 和 `交付物`。
 2. 主责只是当前迭代的协调人，不代表永久负责人；任务推进中可以在 Issue 评论或新 PR 中变更。
 3. 代码、配置、实验报告和结果证据必须说明属于哪个模块；跨模块改动要同时邀请相关模块成员 Review。
-4. 共享框架由维护者负责，其他模块只读；要改必须先开独立 PR 说明对另外两个模块的影响。
-5. 防覆盖：配置一实验一文件（`modules/<module>/configs/<cls|seg|aug>-NNN-*.yaml`）、结果目录按模块前缀（`runs/<cls|seg|aug>/<exp-id>/`）、实验记录一实验一文件，禁止改写别人的配置和 run 目录。
-6. 分支 `train/<cls|seg|aug>-<短名>` 直接从 `main` 开、PR 直对 `main`；`model/framework` 已归档只读。
+4. 共享内核由维护者负责，其他模块只读；要改必须先开独立 PR 说明对另外两个模块的影响。
+5. 防覆盖：配置一实验一文件（`modules/<module>/configs/<cls|seg>-NNN-*.yaml`）、结果目录按模块前缀（`runs/<cls|seg|underwater>/<exp-id>/`）、实验记录一实验一文件，禁止改写别人的配置和 run 目录。
+6. 分支 `train/<cls|seg|underwater>-<短名>` 直接从 `main` 开、PR 直对 `main`；`model/framework` 已归档只读。
 
 ## 2. 仓库结构约定
 
@@ -83,7 +90,7 @@ fish/
 
 - `main`：可交付分支，禁止直接推送。
 - `model/framework`：**已归档只读**。历史提交可查，但新工作不再从它开分支、也不向它推送。
-- `train/<module>-<short-name>`：模型组工作，直接从最新 `main` 开，PR 直接对 `main`。`module` 只允许 `cls`（活鱼死鱼二分类）、`seg`（活鱼实例分割）、`aug`（水下算法），例如 `train/cls-ras-mortdb-baseline`、`train/seg-usis10k-baseline`、`train/aug-underwater-color`。
+- `train/<module>-<short-name>`：模型组工作，直接从最新 `main` 开，PR 直接对 `main`。`module` 只允许 `cls`（活鱼死鱼二分类）、`seg`（活鱼实例分割）、`underwater`（水下数据），例如 `train/cls-ras-mortdb-baseline`、`train/seg-usis10k-baseline`、`train/underwater-color-jitter`。
 - `develop`：集成分支；如果团队暂时不维护长期集成分支，则所有 PR 直接合并到 `main`，但必须保留 PR 审查。
 - `feat/<scope>-<short-name>`：新功能，例如 `feat/video-analysis-page`。
 - `fix/<scope>-<short-name>`：缺陷修复。
