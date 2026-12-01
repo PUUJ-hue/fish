@@ -8,13 +8,22 @@
 
 ```text
 training/
-├─ framework/                 # 共享内核（无业务逻辑，模块只读）
-│  └─ fish_train/             # config / labels / engine / datasets / seed / envinfo
 ├─ modules/                   # 功能模块：一个模块一个主文件夹
-│  ├─ classification/         # cls        二分类（主责：姜瀚镇）
-│  ├─ segmentation/           # seg        分割（主责：刘浩洋）
+│  ├─ classification/         # cls 二分类（主责：姜瀚镇）
+│  │  ├─ api.py               #   模块接口
+│  │  ├─ fish_train/          #   YOLO26 框架：config / labels / engine / datasets / seed / envinfo
+│  │  ├─ configs/             #   exp-001 基线 + cls-NNN
+│  │  └─ tools/               #   数据准备（RAS-MortDB 转换、smoke、下载）
+│  ├─ segmentation/           # seg 分割（主责：刘浩洋），复用 classification/fish_train
+│  │  ├─ api.py
+│  │  ├─ configs/             #   exp-002 基线 + seg-NNN
+│  │  └─ src/                 #   分割专属：掩码质量、后处理
 │  └─ underwater/             # underwater 水下数据（主责：潘宇恒，只有接口声明）
-└─ control/run.py             # 控制程序：唯一跨模块调度入口
+│     ├─ api.py
+│     ├─ configs/
+│     └─ src/
+├─ control/run.py             # 控制程序：唯一跨模块调度入口
+└─ tests/                     # 框架回归测试 + 跨模块接口契约自检
 ```
 
 ## 2. 三个功能模块
@@ -50,16 +59,22 @@ export(weights, output=None, **kwargs)       # -> dict
 python training/control/run.py --list
 python training/control/run.py --module cls --action describe
 python training/control/run.py --module cls --action dry-run
-python training/control/run.py --module seg --action train --config training/configs/exp-002-usis10k-seg.yaml
+python training/control/run.py --module seg --action train --config training/modules/segmentation/segmentation/configs/exp-002-usis10k-seg.yaml
 python training/control/run.py --module cls --action train --override train.epochs=20
 python training/control/run.py --module cls --action evaluate --weights runs/cls/exp-001/weights/best.pt
 ```
 
 注册表在 `control/run.py` 的 `MODULES`；新增模块只改这张表，不动调度逻辑。
 
-## 5. 共享内核（只读）
+## 5. 框架包（`modules/classification/fish_train/`，seg 单向复用）
 
-`framework/fish_train/`：`config.py`（配置结构与校验）、`labels.py`（类别契约）、`seed.py`、`envinfo.py`、`engine/`（train/evaluate/export/run 循环）、`datasets/`（RAS-MortDB 等格式转换）。另有 `scripts/`（底层脚本）、`tests/`（内核测试）、`configs/`（基线配置）。
+YOLO26 训练框架物理位于二分类模块内：`modules/classification/fish_train/` —— `config.py`（配置结构与校验）、`labels.py`（类别契约）、`seed.py`、`envinfo.py`、`engine/`（train/evaluate/export/run 循环）、`datasets/`（RAS-MortDB 等格式转换）。
+
+- `cls`：直接使用本模块内的框架。
+- `seg`：通过 `sys.path` 复用同一套框架（**唯一允许的方向性复用 seg → cls**），不得反向依赖；要改框架必须走跨模块 PR。
+- `underwater`：只用 `labels.py` 的类别契约做数据校验，不做训练。
+
+框架改动必须单独 PR，说明对三个模块的影响，并邀请各模块主责 review。详见 [model-training-strategy.md](./model-training-strategy.md)。
 
 规则：模块只读；改动必须单独 PR，说明对三个模块的影响，并邀请各模块主责 review。详见 [model-training-strategy.md](./model-training-strategy.md)。
 
@@ -78,7 +93,7 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 ## 8. 共同训练流程
 
 1. 固定数据集版本、类别字典（`live_fish`=0、`dead_fish`=1，由 `labels.py` 统一提供）、切分方式、随机种子和固定样例。
-2. 先用共享内核跑通 smoke 与真实数据前置检查。
+2. 先用框架跑通 smoke 与真实数据前置检查。
 3. 每次只改变一个主要变量；配置放本模块 `configs/`，命令和结果写入实验记录。
 4. 顺序：各自模块基线 → 单变量实验 → 跨模块对照（固定其他变量）。
 5. 评估指标、类别级表现、死鱼误报漏报、场景分层、速度、显存和结果视频可读性。
@@ -87,7 +102,7 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 ## 9. 防覆盖规则
 
 - 分支 `train/<cls|seg|underwater>-<短名>` 直接从 `main` 开、PR 直对 `main`；`model/framework` 已归档只读。
-- 配置一实验一文件：`modules/<module>/configs/<cls|seg>-NNN-*.yaml`；共享基线 `training/configs/exp-001/exp-002` 保留原位。
+- 配置一实验一文件：`modules/<module>/configs/<cls|seg>-NNN-*.yaml`；基线在各自 `modules/<module>/configs/`。
 - 结果目录 `runs/<cls|seg|underwater>/<exp-id>/`；实验记录一实验一文件；数据版本只追加。
 - 不跨目录改代码，需要配合就开 Issue 由主责改。
 
@@ -101,6 +116,6 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 - [活鱼死鱼二分类（cls）](./live-dead-classification.md)
 - [活鱼实例分割（seg）](./live-fish-segmentation.md)
 - [水下数据（underwater）](./underwater-data-processing.md)
-- [共享内核与调参规范](./model-training-strategy.md)
+- [框架包与调参规范](./model-training-strategy.md)
 - [历史：死鱼识别](./dead-fish-recognition.md)（已并入 `cls`）
 - [总体技术设计](../technical-design.md)

@@ -5,7 +5,7 @@
 处理水下图像里的颜色偏移、浑浊、反光、折射、低照度、遮挡和密集目标问题，产出可控、可回退、可复现的增强算法与数据集版本。
 
 - **负责**：水下数据清洗与处理策略、增强算法（离线脚本 + 可选的在线算子）、数据集版本与 manifest、增强对 `cls`/`seg` 指标影响的对照实验。
-- **不负责**：训练循环与超参数（共享内核，见 [model-training-strategy.md](./model-training-strategy.md)）、二分类与分割的指标口径（各自模块）、推理侧实时增强（`model-service`）。
+- **不负责**：训练循环与超参数（框架，见 [model-training-strategy.md](./model-training-strategy.md)）、二分类与分割的指标口径（各自模块）、推理侧实时增强（`model-service`）。
 
 工作空间：`training/modules/underwater/`。**主责（初始建议）：潘宇恒**；主责可变，以 Issue 认领为准。
 
@@ -39,7 +39,7 @@ training/modules/underwater/
 - 实验记录：`docs/model/EXP-NNN-<短名>.md`，写明模块代号 `underwater`
 - 分支：`train/underwater-<短名>`，直接从最新 `main` 开，PR 直对 `main`
 
-**只读**：`framework/`、`scripts/`、`tests/` 属于共享内核，由内核维护者负责。
+**只读**：`modules/classification/fish_train/`、`tests/` 属于框架与测试，由框架维护者负责。
 
 ## 4. 处理范围
 
@@ -59,7 +59,7 @@ training/modules/underwater/
 
 **路径 B：在线增强算子（需要协作，尚未实现）**
 
-自研算子在本模块 `src/` 实现，共享内核在 `engine/` 提供 `build_augmentation(config)` 钩子后接入。这类改动要改 `framework/`，属于跨模块 PR，由内核维护者 review。**未落地前不要假设钩子存在。**
+自研算子在本模块 `src/` 实现，框架在 `engine/` 提供 `build_augmentation(config)` 钩子后接入。这类改动要改 `modules/classification/fish_train/engine/`，属于跨模块 PR，由框架维护者 review。**未落地前不要假设钩子存在。**
 
 ## 6. 实验约束
 

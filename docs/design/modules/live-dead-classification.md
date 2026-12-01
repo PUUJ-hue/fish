@@ -5,7 +5,7 @@
 目标是识别视频帧里的活鱼 `live_fish` 与死鱼 `dead_fish`，输出检测框、类别置信度和健康状态，为视频高亮、死鱼计数和报告摘要提供输入。
 
 - **负责**：二分类（`task: detect`）配置、数据转换与校验、类别级与场景分层指标、死鱼误报漏报、二分类实验记录。
-- **不负责**：实例分割（`seg`）、水下数据与增强（`underwater`）、共享内核（`training/framework/`）、跟踪与带标注视频渲染（`model-service`）。
+- **不负责**：实例分割（`seg`）、水下数据与增强（`underwater`）、框架（本模块内 `fish_train/`）、跟踪与带标注视频渲染（`model-service`）。
 - **首版不做**：死鱼掩码（没有公开掩码数据，也不要求标注）、鱼类品种细分类、时序死亡判定。
 
 工作空间：`training/modules/classification/`。**主责（初始建议）：姜瀚镇**；二分类基线代码由刘浩洋提交。主责可变，以 Issue 认领为准。
@@ -31,14 +31,14 @@ python training/control/run.py --module cls --action train --override train.epoc
 
 ## 3. 已有基础
 
-- 共享内核：`training/framework/fish_train/`（配置校验、训练/评估/导出、数据转换、CPU smoke 测试）——**只读**
-- 基线配置：`training/configs/exp-001-ras-mortdb.yaml`（`task: detect`，`live_fish`=0 / `dead_fish`=1，输入 416）
+- 框架：`training/modules/classification/fish_train/`（本模块内）（配置校验、训练/评估/导出、数据转换、CPU smoke 测试）——**只读**
+- 基线配置：`training/modules/classification/configs/exp-001-ras-mortdb.yaml`（`task: detect`，`live_fish`=0 / `dead_fish`=1，输入 416）
 - 基线实验记录：`docs/model/EXP-001-RAS-MortDB-baseline.md`（RAS-MortDB v1.0.0，4090，mAP 与权重哈希见记录）
 - 基线是后续所有对照实验的参照，**改动基线要单独 PR 并说明影响**。
 
 ## 4. 数据与类别契约
 
-- 类别固定 `live_fish`（0）、`dead_fish`（1），顺序由 `framework/fish_train/labels.py` 提供，`data.yaml` 的 `names` 必须一致。
+- 类别固定 `live_fish`（0）、`dead_fish`（1），顺序由 `modules/classification/fish_train/labels.py` 提供，`data.yaml` 的 `names` 必须一致。
 - RAS-MortDB 原始标注的类别索引映射由 `labels.py` 的 `RAS_MORTDB_SOURCE_TO_TARGET` 提供；**0/1 对应关系必须先抽图核对**，不能按字母序假定。
 - RAS-MortDB 等带死鱼/活鱼标签的数据用于识别基线；其他水下数据用于补充活鱼场景和域差异。
 - 按视频、池塘或拍摄批次划分数据，保留空标注负样本，并检查源图键泄漏。
@@ -81,7 +81,7 @@ training/modules/classification/
 - `training/control/run.py --module cls --action describe/dry-run` 正常返回。
 - 报告同时包含两类别的类别级指标、死鱼误报漏报和场景分层结果。
 - 结论可追溯到配置、命令、数据集版本和固定样例。
-- 不改共享内核就能完成上述实验；需要加指标输出等能力时走跨模块 PR。
+- 不改框架就能完成上述实验；需要加指标输出等能力时走跨模块 PR。
 
 ## 9. 风险与后续
 

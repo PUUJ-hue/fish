@@ -23,7 +23,7 @@ description: Use for fish dataset preparation, live/dead classification, live fi
 
 ```text
 training/
-├─ framework/                 # 共享内核（无业务逻辑，只读）
+
 ├─ modules/
 │  ├─ classification/         # cls   二分类接口实现
 │  ├─ segmentation/           # seg   分割接口实现
@@ -35,27 +35,27 @@ training/
 
 1. **模块只暴露 `api.py`**：`MODULE`/`TITLE`/`OWNER`/`TASK` + `describe()`/`load_config()`/`train()`/`evaluate()`/`export()`。模块内部怎么实现、放哪些文件，自己决定。
 2. **模块之间不互相 import**：需要跨模块的动作一律由 `training/control/run.py` 调用接口完成；新增模块只在 `MODULES` 注册表加一行。
-3. **共享内核对模块只读**：`training/framework/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）不含业务逻辑，模块不能改；要改单独 PR 并说明对三个模块的影响。
+3. **框架包位于二分类模块内**：`training/modules/classification/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）不含业务逻辑，模块不能改；要改单独 PR 并说明对三个模块的影响。
 4. **模块之间只通过数据契约协作**：`underwater` 产出数据集版本 + manifest，`cls`/`seg` 在自己配置里引用数据路径（`--override data.root=...`），不复制对方的代码。
 
 ## 三个模块与主责
 
 | 代号 | 模块 | 主文件夹 | 主责 | 接口要点 |
 |---|---|---|---|---|
-| `cls` | 活鱼死鱼二分类 | `training/modules/classification/` | 姜瀚镇 | `task: detect`，基线 `configs/exp-001-ras-mortdb.yaml`；类别级指标、死鱼误报漏报 |
-| `seg` | 活鱼实例分割 | `training/modules/segmentation/` | 刘浩洋 | `task: segment`，基线 `configs/exp-002-usis10k-seg.yaml`；box+mask 指标、掩码质量 |
+| `cls` | 活鱼死鱼二分类 | `training/modules/classification/` | 姜瀚镇 | `task: detect`，基线 `modules/classification/configs/exp-001-ras-mortdb.yaml`；类别级指标、死鱼误报漏报 |
+| `seg` | 活鱼实例分割 | `training/modules/segmentation/` | 刘浩洋 | `task: segment`，基线 `modules/segmentation/configs/exp-002-usis10k-seg.yaml`；box+mask 指标、掩码质量 |
 | `underwater` | 水下数据 | `training/modules/underwater/` | 潘宇恒 | `task: data`；只有接口声明（`status: not_implemented`），只做清洗/增强/版本，不做训练 |
 
 主责可变（以 Issue/PR 为准）。二分类基线代码和框架内核由刘浩洋提交，历史事实保留；主责变更只影响认领，不改写历史。
 
 ## 怎么避免互相覆盖
 
-1. **配置一实验一文件**：`modules/<module>/configs/<cls|seg>-NNN-<名>.yaml`。禁止往别人的 yaml 追加内容；共享基线 `training/configs/exp-001/exp-002` 保留原位，改动需单独 PR。
+1. **配置一实验一文件**：`modules/<module>/configs/<cls|seg>-NNN-<名>.yaml`。禁止往别人的 yaml 追加内容；基线在各自 `modules/<module>/configs/`，改动需单独 PR。
 2. **结果目录按模块**：`runs/<cls|seg|underwater>/<exp-id>/`，不要写进别人的 run 目录。
 3. **实验记录一实验一文件**：`docs/model/EXP-NNN-<短名>.md`，写明模块代号、数据集版本、配置路径、命令和指标。
 4. **数据版本只追加**：`docs/datasets/dataset-registry.md` 登记新版本，不改已有条目。
 5. **不跨目录改代码**：需要别人配合就在 Issue 里说，由主责改，不要直接 edit 对方文件夹。
-6. **共享内核单独 PR**：动 `framework/`、`tools/`、`tests/` 时，一个 PR 只做这一件事，并邀请三个模块主责 review。
+6. **框架单独 PR**：动 `modules/classification/fish_train/`、`modules/classification/tools/`、`tests/` 时，一个 PR 只做这一件事，并邀请三个模块主责 review。
 
 ## 控制程序用法
 
@@ -63,7 +63,7 @@ training/
 python training/control/run.py --list
 python training/control/run.py --module cls --action describe
 python training/control/run.py --module cls --action dry-run
-python training/control/run.py --module seg --action train --config training/configs/exp-002-usis10k-seg.yaml
+python training/control/run.py --module seg --action train --config training/modules/segmentation/segmentation/configs/exp-002-usis10k-seg.yaml
 python training/control/run.py --module cls --action train --override train.epochs=20
 python training/control/run.py --module cls --action evaluate --weights runs/cls/exp-001/weights/best.pt
 ```
@@ -76,7 +76,7 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 - `docs/design/modules/live-dead-classification.md`（`cls`）
 - `docs/design/modules/live-fish-segmentation.md`（`seg`）
 - `docs/design/modules/underwater-data-processing.md`（`underwater`）
-- `docs/design/modules/model-training-strategy.md`（共享内核与调参规范）
+- `docs/design/modules/model-training-strategy.md`（框架包与调参规范）
 - `docs/design/modules/dead-fish-recognition.md`（历史，已并入 `cls`）
 
 ## 数据集和标签
@@ -98,7 +98,7 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 
 - 训练和 GPU 推理保留 Python/PyTorch；业务 API、任务编排和前端用 TypeScript。
 - 结果契约包含 `schemaVersion`、`jobId`、`attemptId`、`timestampMs`、类别、置信度、坐标、`trackId`、健康状态和大小单位。
-- 类别契约固定：`live_fish`=0、`dead_fish`=1，由 `framework/fish_train/labels.py` 统一提供；死鱼**永远不输出掩码**。
+- 类别契约固定：`live_fish`=0、`dead_fish`=1，由 `modules/classification/fish_train/labels.py` 统一提供；死鱼**永远不输出掩码**。
 - 可变帧率视频用媒体真实时间戳；不能只用 `frameIndex / fps`。
 - 没有标定时只输出像素或相对大小；不输出厘米或真实体积。
 - 疑似死鱼必须独立颜色并带“疑似/待复核”文案。

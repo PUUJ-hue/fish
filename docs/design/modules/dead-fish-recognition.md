@@ -13,7 +13,7 @@
 
 ## 2. 输入和数据
 
-- 当前参考配置：`training/configs/exp-001-ras-mortdb.yaml`，任务为两类检测。
+- 当前参考配置：`training/modules/classification/configs/exp-001-ras-mortdb.yaml`，任务为两类检测。
 - 当前类别字典为 `live_fish`(0) 和 `dead_fish`(1)；类别映射必须经过抽图核对，不按字母顺序猜测。
 - RAS-MortDB 等带死鱼/活鱼标签的数据用于识别 baseline；其他水下数据用于补充正常鱼场景和域差异。
 - 按视频、池塘或拍摄批次划分数据，保留空标注负样本，并检查源图键泄漏。

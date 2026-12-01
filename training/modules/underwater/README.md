@@ -26,7 +26,7 @@ python training/control/run.py --module underwater --action describe
 ## 边界
 
 - **负责**：水下颜色/浑浊/反光/折射/低照度/遮挡增强算法、数据清洗与处理策略、数据集版本与 manifest、对 `cls`/`seg` 指标影响的对照实验。
-- **不负责**：训练与评估（`cls`/`seg`）、共享内核（`training/framework/`）、推理侧实时增强（`model-service`）。
+- **不负责**：训练与评估（`cls`/`seg`）、框架包（`modules/classification/fish_train/`）、推理侧实时增强（`model-service`）。
 
 ## 目录约定
 
@@ -54,7 +54,7 @@ modules/underwater/
 
 **路径 A：离线数据版本（默认，零代码耦合）** —— 用本模块 `src/` 脚本产出新版本 + manifest，`cls`/`seg` 引用路径。
 
-**路径 B：在线增强钩子（需协作，尚未实现）** —— 共享内核需要提供 `build_augmentation(config)` 钩子；这类改动要走跨模块 PR，由内核维护者 review。**未落地前不要假设钩子存在。**
+**路径 B：在线增强钩子（需协作，尚未实现）** —— 框架需要提供 `build_augmentation(config)` 钩子；这类改动要走跨模块 PR，由框架维护者 review。**未落地前不要假设钩子存在。**
 
 ## 处理范围（规划）
 

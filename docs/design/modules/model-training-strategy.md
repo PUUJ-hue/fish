@@ -1,11 +1,11 @@
-# 共享内核与调参规范（`training/framework/`）
+# 框架与调参规范（`training/modules/classification/fish_train/`）
 
-> 本文件不是独立功能模块，而是 `cls`、`seg`、`underwater` 三个模块共同依赖的**共享内核**（`training/framework/fish_train/`）的维护规范。
+> 本文件不是独立功能模块，而是 `cls`、`seg`、`underwater` 三个模块共同依赖的**框架包**（`training/modules/classification/fish_train/`）的维护规范。
 > 三个模块的边界与接口契约见 [总模块](./model-image-understanding.md)。
 
 ## 1. 定位
 
-共享内核只提供**与业务无关**的通用能力：配置结构与校验、类别契约、随机种子、环境信息、训练/评估/导出循环、数据格式转换。它由内核维护者负责（当前为刘浩洋，内核作者），**所有功能模块只读**。
+框架包只提供**与业务无关**的通用能力：配置结构与校验、类别契约、随机种子、环境信息、训练/评估/导出循环、数据格式转换。它由框架维护者负责（当前为刘浩洋，内核作者），**所有功能模块只读**。
 
 内核不 import 任何模块，也不含二分类/分割/水下数据的业务判断。
 
@@ -13,14 +13,14 @@
 
 | 路径 | 内容 | 维护方 |
 |---|---|---|
-| `framework/fish_train/config.py` | `Config`、`AugmentConfig`、校验、`train_kwargs` 映射 | 内核维护者 |
-| `framework/fish_train/labels.py` | 类别契约：`live_fish`=0、`dead_fish`=1、RAS-MortDB 源索引映射 | 内核维护者 |
-| `framework/fish_train/seed.py` / `envinfo.py` | 随机种子、环境信息采集 | 内核维护者 |
-| `framework/fish_train/engine/` | `train` / `evaluate` / `export_onnx` / run 目录与证据落盘 | 内核维护者 |
-| `framework/fish_train/datasets/` | RAS-MortDB 等格式转换、源图键、`data.yaml` 生成 | 内核维护者 |
-| `tools/` | 数据准备工具：`prepare_ras_mortdb.py`（RAS-MortDB 转 YOLO）、`make_smoke_dataset.py`（合成 smoke 数据）、`fast_download.py`（下载）、`_path.py`（把内核加进 sys.path 的 shim） | 内核维护者 |
-| `tests/` | 内核回归测试（配置、覆盖、CSV、数据转换）+ 模块接口契约自检 | 内核维护者 |
-| `configs/exp-001-*`、`configs/exp-002-*`、`configs/smoke*` | 共享基线配置（保留原位，历史引用不失效） | 内核维护者 |
+| `modules/classification/fish_train/config.py` | `Config`、`AugmentConfig`、校验、`train_kwargs` 映射 | 框架维护者 |
+| `modules/classification/fish_train/labels.py` | 类别契约：`live_fish`=0、`dead_fish`=1、RAS-MortDB 源索引映射 | 框架维护者 |
+| `modules/classification/fish_train/seed.py` / `envinfo.py` | 随机种子、环境信息采集 | 框架维护者 |
+| `modules/classification/fish_train/engine/` | `train` / `evaluate` / `export_onnx` / run 目录与证据落盘 | 框架维护者 |
+| `modules/classification/fish_train/datasets/` | RAS-MortDB 等格式转换、源图键、`data.yaml` 生成 | 框架维护者 |
+| `modules/classification/tools/` | 数据准备工具：`prepare_ras_mortdb.py`（RAS-MortDB 转 YOLO）、`make_smoke_dataset.py`（合成 smoke 数据）、`fast_download.py`（下载）、`_path.py`（把内核加进 sys.path 的 shim） | 框架维护者 |
+| `tests/` | 内核回归测试（配置、覆盖、CSV、数据转换）+ 模块接口契约自检 | 框架维护者 |
+| `modules/classification/configs/exp-001-*`、`modules/segmentation/configs/exp-002-*`、`smoke*` | 各模块基线配置（随模块迁移） | 框架维护者 |
 
 ## 3. 现有能力（已实现）
 

@@ -28,12 +28,12 @@ python training/control/run.py --module cls --action train --override train.epoc
 ## 边界
 
 - **负责**：二分类配置、数据转换与校验、类别级指标、死鱼误报漏报、场景分层评估、实验记录。
-- **不负责**：分割（`modules/segmentation/`）、水下数据增强与版本（`modules/underwater/`）、共享内核（`training/framework/`）、推理服务与视频渲染。
+- **不负责**：分割（`modules/segmentation/`）、水下数据增强与版本（`modules/underwater/`）、框架包（`modules/classification/fish_train/`）、推理服务与视频渲染。
 
 ## 已有基础
 
-- 共享内核：`training/framework/fish_train/`（配置校验、训练/评估/导出、数据转换、CPU smoke 测试）——**只读**
-- 基线配置：`training/configs/exp-001-ras-mortdb.yaml`（`task: detect`，`live_fish`=0 / `dead_fish`=1）
+- 框架：`training/modules/classification/fish_train/`（本模块内）（配置校验、训练/评估/导出、数据转换、CPU smoke 测试）——**只读**
+- 基线配置：`training/modules/classification/configs/exp-001-ras-mortdb.yaml`（`task: detect`，`live_fish`=0 / `dead_fish`=1）
 - 基线实验记录：`docs/model/EXP-001-RAS-MortDB-baseline.md`
 
 ## 目录约定
