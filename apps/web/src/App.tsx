@@ -1,11 +1,14 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
+import type { AnalysisJob } from "@fish/contracts";
 import { ApiError, apiClient } from "./api/client.js";
 
 type Notice = { kind: "success" | "error"; message: string } | undefined;
 
+const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
+
 /**
  * 最小前端适配：后端已改为 JWT 鉴权，页面先登录再上传，不再用 x-user-id 开发头。
- * 页面结构和样式保持原样，完整页面改造属于后续前端 PR。
+ * 页面结构和样式保持原样，完整页面改造（结果播放、报告页、管理台）属于后续前端 PR。
  */
 export function App() {
   const [selectedFile, setSelectedFile] = useState<File>();
@@ -16,6 +19,31 @@ export function App() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [currentUser, setCurrentUser] = useState<{ id: string; username: string; role: string }>();
+  const [job, setJob] = useState<AnalysisJob>();
+
+  /** 任务提交后轮询真实状态，避免页面写死 QUEUED。终态后停止轮询。 */
+  useEffect(() => {
+    if (!jobId) return;
+    let cancelled = false;
+
+    const tick = async () => {
+      try {
+        const fresh = await apiClient.getAnalysisJob(jobId);
+        if (cancelled) return;
+        setJob(fresh);
+        if (TERMINAL_STATUSES.has(fresh.status)) clearInterval(timer);
+      } catch {
+        // 轮询失败不打扰用户，下一次继续尝试。
+      }
+    };
+
+    const timer = setInterval(() => void tick(), 2000);
+    void tick();
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [jobId]);
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     setSelectedFile(event.target.files?.[0]);
@@ -64,8 +92,9 @@ export function App() {
     try {
       const video = await apiClient.uploadVideo(selectedFile);
       setVideoId(video.id);
-      const job = await apiClient.createAnalysisJob({ videoId: video.id });
-      setJobId(job.id);
+      const created = await apiClient.createAnalysisJob({ videoId: video.id });
+      setJobId(created.id);
+      setJob(created);
       setNotice({ kind: "success", message: "Video accepted. The analysis job is queued." });
     } catch (error) {
       setNotice({ kind: "error", message: describe(error) });
@@ -161,10 +190,14 @@ export function App() {
             <div className="metric-list">
               <div><span>Video asset</span><strong>{videoId ?? "—"}</strong></div>
               <div><span>Task ID</span><strong>{jobId ?? "—"}</strong></div>
-              <div><span>Current state</span><strong className="state">{jobId ? "QUEUED" : "Not submitted"}</strong></div>
+              <div><span>Current state</span><strong className="state">{job?.status ?? (jobId ? "QUEUED" : "Not submitted")}</strong></div>
+              <div><span>Progress</span><strong>{job ? `${job.progress}%` : "—"}</strong></div>
+              <div><span>Stage</span><strong>{job?.progressDetail?.stage ?? "—"}</strong></div>
+              <div><span>Attempts</span><strong>{job?.attemptCount ?? "—"}</strong></div>
               <div><span>Model boundary</span><strong>Python service</strong></div>
             </div>
-            <p className="panel-note">Video files and job state are now persisted in MySQL; the Python worker picks jobs up from the task table.</p>
+            {job?.failureMessage && <p className="notice error">{job.failureCode}: {job.failureMessage}</p>}
+            <p className="panel-note">Status is polled from <code>GET /analysis-jobs/:id</code> every 2s. Jobs stay QUEUED until the Python worker claims them.</p>
           </article>
         </section>
 
