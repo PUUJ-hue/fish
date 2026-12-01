@@ -1,26 +1,28 @@
-# 框架与调参规范（`training/modules/classification/fish_train/`）
+# 框架与调参规范（`modules/<module>/fish_train/`）
 
-> 本文件不是独立功能模块，而是 `cls`、`seg`、`underwater` 三个模块共同依赖的**框架包**（`training/modules/classification/fish_train/`）的维护规范。
-> 三个模块的边界与接口契约见 [总模块](./model-image-understanding.md)。
+> 本文件不是独立功能模块，而是**每个训练模块自带框架副本**的通用规范：
+> `modules/classification/fish_train/` 与 `modules/segmentation/fish_train/` 当前内容相同，
+> 但**分别维护、互不引用**。
+> 模块边界与接口契约见 [总模块](./model-image-understanding.md)。
 
 ## 1. 定位
 
-框架包只提供**与业务无关**的通用能力：配置结构与校验、类别契约、随机种子、环境信息、训练/评估/导出循环、数据格式转换。它由框架维护者负责（当前为刘浩洋，内核作者），**所有功能模块只读**。
+框架副本只提供**与业务无关**的通用能力：配置结构与校验、类别契约、随机种子、环境信息、训练/评估/导出循环、数据格式转换。
 
-内核不 import 任何模块，也不含二分类/分割/水下数据的业务判断。
+两份副本最初都由刘浩洋提交（YOLO26 实现），现在分别由 `cls`、`seg` 的主责维护；改一份不影响另一份。框架不 import 任何模块，也不含二分类/分割/水下数据的业务判断。
 
 ## 2. 组成与归属
 
 | 路径 | 内容 | 维护方 |
 |---|---|---|
-| `modules/classification/fish_train/config.py` | `Config`、`AugmentConfig`、校验、`train_kwargs` 映射 | 框架维护者 |
-| `modules/classification/fish_train/labels.py` | 类别契约：`live_fish`=0、`dead_fish`=1、RAS-MortDB 源索引映射 | 框架维护者 |
-| `modules/classification/fish_train/seed.py` / `envinfo.py` | 随机种子、环境信息采集 | 框架维护者 |
-| `modules/classification/fish_train/engine/` | `train` / `evaluate` / `export_onnx` / run 目录与证据落盘 | 框架维护者 |
-| `modules/classification/fish_train/datasets/` | RAS-MortDB 等格式转换、源图键、`data.yaml` 生成 | 框架维护者 |
-| `modules/classification/tools/` | 数据准备工具：`prepare_ras_mortdb.py`（RAS-MortDB 转 YOLO）、`make_smoke_dataset.py`（合成 smoke 数据）、`fast_download.py`（下载）、`_path.py`（把内核加进 sys.path 的 shim） | 框架维护者 |
-| `tests/` | 内核回归测试（配置、覆盖、CSV、数据转换）+ 模块接口契约自检 | 框架维护者 |
-| `modules/classification/configs/exp-001-*`、`modules/segmentation/configs/exp-002-*`、`smoke*` | 各模块基线配置（随模块迁移） | 框架维护者 |
+| `modules/<module>/fish_train/config.py` | `Config`、`AugmentConfig`、校验、`train_kwargs` 映射 | 各模块主责 |
+| `modules/<module>/fish_train/labels.py` | 类别契约：`live_fish`=0、`dead_fish`=1、RAS-MortDB 源索引映射 | 各模块主责 |
+| `modules/<module>/fish_train/seed.py` / `envinfo.py` | 随机种子、环境信息采集 | 各模块主责 |
+| `modules/<module>/fish_train/engine/` | `train` / `evaluate` / `export_onnx` / run 目录与证据落盘 | 各模块主责 |
+| `modules/<module>/fish_train/datasets/` | RAS-MortDB 等格式转换、源图键、`data.yaml` 生成 | 各模块主责 |
+| `modules/classification/tools/` | 数据准备工具：`prepare_ras_mortdb.py`（RAS-MortDB 转 YOLO）、`make_smoke_dataset.py`（合成 smoke 数据）、`fast_download.py`（下载）、`_path.py`（把本模块目录加进 sys.path 的 shim） | 各模块主责 |
+| `tests/` | 框架回归测试（配置、覆盖、CSV、数据转换）+ 模块接口契约自检 | 各模块主责 |
+| `modules/classification/configs/exp-001-*`、`modules/segmentation/configs/exp-002-*`、`smoke*` | 各模块基线配置（随模块迁移） | 各模块主责 |
 
 ## 3. 现有能力（已实现）
 
@@ -41,7 +43,7 @@
 
 ## 5. 内核变更流程
 
-1. 单独开 PR（一个 PR 只做一件事），说明对 `cls`、`seg`、`underwater` 的影响。
+1. 只改自己模块的那份副本；如果另一份也需要同步，在 Issue 里说明，由另一边自行提交（不跨模块改代码）。
 2. 邀请三个模块主责 review；涉及类别顺序变化时同步 [总模块](./model-image-understanding.md)。
 3. 补/更新 `training/tests/` 的对应用例。
 4. 需要新增扩展点时（例如给 `underwater` 的 `build_augmentation(config)` 钩子、给 `cls` 的类别级指标输出），在 PR 里写清接口签名和默认行为。

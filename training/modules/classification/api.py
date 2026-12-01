@@ -3,19 +3,20 @@
 本文件是该模块**唯一对外入口**：其它模块不 import 这里，只有
 ``training/control/run.py`` 会按模块代号加载并调用下列函数。
 
-目录（全部在本模块内，自包含）：
+目录（**完全自包含**，框架独立维护，不从别的模块引用）：
 
     training/modules/classification/
-    ├─ api.py           本文件：模块接口
-    ├─ fish_train/      YOLO26 训练框架（配置/类别契约/训练-评估-导出循环/数据转换）
-    ├─ configs/         基线 exp-001-ras-mortdb.yaml + cls-NNN-*.yaml
-    ├─ tools/           数据准备工具（RAS-MortDB 转换、smoke 数据、下载）
+    ├─ api.py        本文件：模块接口
+    ├─ fish_train/   本模块自带的 YOLO26 训练框架（config/labels/engine/datasets/...）
+    ├─ configs/      基线 exp-001-ras-mortdb.yaml + cls-NNN-*.yaml
+    ├─ tools/        数据准备工具（RAS-MortDB 转换、smoke 数据、下载）
     └─ README.md
 
-主责（初始建议）：姜瀚镇。框架与基线由刘浩洋提交。
+框架导入是**惰性**的（在 train/evaluate/export 里才 import），这样控制程序
+``--list`` 只调用 ``describe()`` 时不会加载训练代码，也避免同一进程内与分割模块的
+同名 ``fish_train`` 包互相覆盖。
 
-分割模块（``modules/segmentation``）复用本模块的 ``fish_train`` 框架包，
-这是唯一允许的方向性复用（seg → cls），不得反向依赖。
+主责（初始建议）：姜瀚镇。框架与基线由刘浩洋提交。
 """
 
 from __future__ import annotations
@@ -33,13 +34,16 @@ DEFAULT_CONFIG = "modules/classification/configs/exp-001-ras-mortdb.yaml"
 
 TRAINING_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = Path(__file__).resolve().parent
-if str(MODULE_ROOT) not in sys.path:
-    sys.path.insert(0, str(MODULE_ROOT))
 
-from fish_train.config import Config, load_config as _load_config  # noqa: E402
-from fish_train.engine import evaluate as _evaluate  # noqa: E402
-from fish_train.engine import export_onnx as _export  # noqa: E402
-from fish_train.engine import train as _train  # noqa: E402
+
+def _framework() -> tuple[Any, Any, Any, Any]:
+    """惰性导入本模块自带的 ``fish_train`` 包。"""
+    if str(MODULE_ROOT) not in sys.path:
+        sys.path.insert(0, str(MODULE_ROOT))
+    from fish_train.config import Config, load_config  # noqa: PLC0415
+    from fish_train.engine import evaluate, export_onnx, train  # noqa: PLC0415
+
+    return Config, load_config, train, (evaluate, export_onnx)
 
 
 def describe() -> dict[str, Any]:
@@ -73,24 +77,24 @@ def parse_overrides(overrides: Sequence[str] | None) -> dict[str, str]:
 def load_config(
     config_path: str | Path | None = None,
     overrides: Sequence[str] | None = None,
-) -> Config:
+) -> Any:
+    _, load, _, _ = _framework()
     path = Path(config_path) if config_path else default_config_path()
-    return _load_config(path, parse_overrides(overrides))
+    return load(path, parse_overrides(overrides))
 
 
-def train(config: Config) -> dict[str, Any]:
+def train(config: Any) -> dict[str, Any]:
     """训练二分类模型，返回 run 目录、权重哈希和指标摘要。"""
-    return _train(config)
+    _, _, train_fn, _ = _framework()
+    return train_fn(config)
 
 
-def evaluate(
-    config: Config,
-    weights: str | Path,
-    split: str | None = None,
-) -> dict[str, Any]:
-    """评估二分类模型；类别级指标与死鱼误报漏报复用共享评估结果。"""
-    return _evaluate(config, weights, split)
+def evaluate(config: Any, weights: str | Path, split: str | None = None) -> dict[str, Any]:
+    """评估二分类模型；类别级指标与死鱼误报漏报复用本模块框架的评估结果。"""
+    _, _, _, (evaluate_fn, _) = _framework()
+    return evaluate_fn(config, weights, split)
 
 
 def export(weights: str | Path, output: str | Path | None = None, **kwargs: Any) -> dict[str, Any]:
-    return _export(weights, output, **kwargs)
+    _, _, _, (_, export_fn) = _framework()
+    return export_fn(weights, output, **kwargs)

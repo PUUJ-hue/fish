@@ -5,8 +5,8 @@
 
     python training/tests/test_module_contract.py
 
-检查：框架包位置、基线配置可解析、三个模块实现统一接口、主责与模块代号一致、
-``underwater`` 作为数据模块正确拒绝训练动作。
+检查：每个模块自带框架包（互不引用）、基线配置可解析、三个模块实现统一接口、
+主责与模块代号一致、``underwater`` 作为数据模块正确拒绝训练动作。
 """
 
 from __future__ import annotations
@@ -15,11 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FRAMEWORK_ROOT = ROOT / "modules" / "classification"
-sys.path.insert(0, str(FRAMEWORK_ROOT))
 sys.path.insert(0, str(ROOT))
 
-from fish_train.config import load_config  # noqa: E402
 from modules.classification import api as cls_api  # noqa: E402
 from modules.segmentation import api as seg_api  # noqa: E402
 from modules.underwater import api as uw_api  # noqa: E402
@@ -34,21 +31,37 @@ EXPECTED_DIR = {"cls": "classification", "seg": "segmentation", "underwater": "u
 
 
 def check_layout() -> list[str]:
+    """每个模块必须自带自己的框架/配置，且框架路径不指向别的模块。"""
     problems: list[str] = []
-    if not (FRAMEWORK_ROOT / "fish_train").is_dir():
-        problems.append("框架包不在 modules/classification/fish_train")
+    for module_name in ("classification", "segmentation"):
+        framework = ROOT / "modules" / module_name / "fish_train"
+        if not (framework / "config.py").is_file():
+            problems.append(f"{module_name} 缺少自带框架包：{framework}")
     for path in (BASELINE_CLS, BASELINE_SEG):
         if not path.is_file():
             problems.append(f"基线配置缺失：{path}")
     return problems
 
 
-def check_kernel_baselines() -> list[str]:
+def check_no_cross_module_framework() -> list[str]:
+    """describe() 里的 framework 必须落在本模块目录内。"""
     problems: list[str] = []
-    detect = load_config(BASELINE_CLS)
+    for module in (cls_api, seg_api):
+        info = module.describe()
+        framework = str(info.get("framework", ""))
+        own_dir = f"modules\\{EXPECTED_DIR[module.MODULE]}"
+        if own_dir not in framework:
+            problems.append(f"{module.MODULE} 的框架不在自己模块内：{framework}")
+    return problems
+
+
+def check_kernel_baselines() -> list[str]:
+    """两个模块各自的框架都能解析自己的基线配置。"""
+    problems: list[str] = []
+    detect = cls_api.load_config()
     if detect.task != "detect" or list(detect.data.classes) != ["live_fish", "dead_fish"]:
         problems.append(f"二分类基线解析异常：task={detect.task} classes={detect.data.classes}")
-    segment = load_config(BASELINE_SEG)
+    segment = seg_api.load_config()
     if segment.task != "segment" or list(segment.data.classes) != ["live_fish"]:
         problems.append(f"分割基线解析异常：task={segment.task} classes={segment.data.classes}")
     return problems
@@ -63,8 +76,7 @@ def check_module_interfaces() -> list[str]:
             continue
         if EXPECTED_OWNER.get(module.MODULE) != module.OWNER:
             problems.append(f"{module.MODULE} 主责不符：{module.OWNER}")
-        info = module.describe()
-        configs_dir = info.get("configs_dir", "")
+        configs_dir = module.describe().get("configs_dir", "")
         if f"modules\\{EXPECTED_DIR[module.MODULE]}" not in configs_dir:
             problems.append(f"{module.MODULE} configs_dir 不在自己模块目录：{configs_dir}")
     return problems
@@ -94,6 +106,7 @@ def check_underwater_is_data_only() -> list[str]:
 def run_all() -> list[str]:
     return (
         check_layout()
+        + check_no_cross_module_framework()
         + check_kernel_baselines()
         + check_module_interfaces()
         + check_default_configs()
@@ -104,6 +117,10 @@ def run_all() -> list[str]:
 # ---- pytest 入口（没有 pytest 时不会调用） ----
 def test_layout() -> None:
     assert check_layout() == []
+
+
+def test_no_cross_module_framework() -> None:
+    assert check_no_cross_module_framework() == []
 
 
 def test_kernel_baselines() -> None:
@@ -129,11 +146,10 @@ def main() -> int:
         for item in problems:
             print(" -", item)
         return 1
-    print("PASS  layout=ok  kernel=ok  modules=cls/seg/underwater  interface=ok  defaults=ok")
-    print(f"framework  {FRAMEWORK_ROOT / 'fish_train'}")
-    print(f"cls        {cls_api.describe()['default_config']}")
-    print(f"seg        {seg_api.describe()['default_config']}")
-    print(f"underwater {uw_api.describe()['status']}")
+    print("PASS  layout=ok  isolated=ok  modules=cls/seg/underwater  interface=ok  defaults=ok")
+    print(f"cls framework  {cls_api.describe()['framework']}")
+    print(f"seg framework  {seg_api.describe()['framework']}")
+    print(f"underwater     {uw_api.describe()['status']}")
     return 0
 
 

@@ -190,7 +190,7 @@ GET    /api/v1/internal/worker/jobs/:id/artifacts/:name
 ```
 
 - **`cls`**：`live_fish` / `dead_fish` 二分类（`task: detect`）的配置、数据转换与校验、类别级指标、死鱼误报漏报和场景分层评估。基线由刘浩洋提交（EXP-001）。
-- **`seg`**：`live_fish` 实例分割（`task: segment`）的配置、掩码质量与后处理、box+mask 指标、分割结构与预训练权重；与 `cls` 共用同一套框架（`modules/classification/fish_train`）和接口形状。
+- **`seg`**：`live_fish` 实例分割（`task: segment`）的配置、掩码质量与后处理、box+mask 指标、分割结构与预训练权重；自带 `fish_train` 框架，接口形状与 `cls` 相同。
 - **`underwater`**：水下数据清洗、增强算法、数据集版本与 manifest；当前只有接口声明（`status: not_implemented`），只做数据不做训练。
 
 **隔离与接口化**：模块之间**不互相 import**，跨模块动作由 `training/control/run.py` 调用各模块 `api.py` 的 `describe`/`load_config`/`train`/`evaluate`/`export`；模块之间只通过数据契约协作（`underwater` 产出数据集版本，`cls`/`seg` 引用路径）。框架包 `training/modules/classification/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）以及 `tools/`、`tests/`、基线配置对模块只读，改动必须单独 PR。

@@ -8,7 +8,7 @@
 - **不负责**：死鱼识别与二分类（`cls`）、水下数据与增强（`underwater`）、框架（本模块内 `fish_train/`）、跟踪与带标注视频渲染（`model-service`）。
 - **首版不做**：死鱼掩码、鱼类品种细分类、厘米级体积测量、跨帧跟踪、最终叠加渲染。
 
-工作空间：`training/modules/segmentation/`。**主责（初始建议）：刘浩洋**；与二分类模块共用同一套框架（`modules/classification/fish_train`）和接口形状，只是 `task: segment`、数据和指标不同。
+工作空间：`training/modules/segmentation/`。**主责（初始建议）：刘浩洋**；自带一份 `fish_train` 框架（与 `cls` 各自独立维护），接口形状与 `cls` 相同，只是 `task: segment`、数据和指标不同。
 
 ## 2. 接口（模块唯一对外入口）
 
@@ -72,7 +72,7 @@ training/modules/segmentation/
 
 ## 7. 与其它模块的关系
 
-- 与 `cls` 共用 `labels.py` 类别契约和 `datasets/` 公共转换；**不要各写一套类别映射**，也不要 import 对方模块。
+- 各自维护本模块的 `fish_train`（`labels.py` 的类别契约与 `cls` 保持一致，改类别顺序要先协商）；**不要 import 对方模块**。
 - 与 `underwater` 的关系：`underwater` 产出的数据集版本可作为分割训练输入，`seg` 只在配置里引用数据路径（`--override data.root=...`），不复制增强代码。
 - 需要给框架加分割专用能力（如掩码后处理钩子）时，单独开跨模块 PR，由框架维护者 review。
 

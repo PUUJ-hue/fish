@@ -3,7 +3,7 @@
 活鱼实例分割的**接口实现**。本模块是一个独立文件夹，只暴露 `api.py` 里的接口，
 其它模块不 import 这里，跨模块动作由 `training/control/run.py` 调度。
 
-**主责（初始建议）：刘浩洋。** 与二分类模块共用同一套框架（`modules/classification/fish_train`）和接口形状，只是 `task: segment`、数据和指标不同。
+**主责（初始建议）：刘浩洋。** 自带一份 `fish_train` 框架（与 `cls` 各自独立维护），接口形状与 `cls` 相同，只是 `task: segment`、数据和指标不同。
 
 ## 接口（`api.py`）
 
@@ -29,7 +29,7 @@ python training/control/run.py --module seg --action train --config training/mod
 
 ## 已有基础
 
-- 框架：`training/modules/classification/fish_train/`（本模块内）（`task: segment` 复用同一套训练/评估/导出循环）——**只读**
+- 框架：`training/modules/segmentation/fish_train/`（本模块自带，独立维护）
 - 基线配置：`training/modules/segmentation/segmentation/configs/exp-002-usis10k-seg.yaml`（单类 `live_fish`，公开水下掩码数据 USIS10K 一类）
 - 死鱼没有公开掩码数据，也没有标注要求，**死鱼永远不输出掩码**
 

@@ -14,7 +14,7 @@ training/
 │  │  ├─ fish_train/          #   YOLO26 框架：config / labels / engine / datasets / seed / envinfo
 │  │  ├─ configs/             #   exp-001 基线 + cls-NNN
 │  │  └─ tools/               #   数据准备（RAS-MortDB 转换、smoke、下载）
-│  ├─ segmentation/           # seg 分割（主责：刘浩洋），复用 classification/fish_train
+│  ├─ segmentation/           # seg 分割（主责：刘浩洋），自带 fish_train 框架
 │  │  ├─ api.py
 │  │  ├─ configs/             #   exp-002 基线 + seg-NNN
 │  │  └─ src/                 #   分割专属：掩码质量、后处理
@@ -66,17 +66,17 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 
 注册表在 `control/run.py` 的 `MODULES`；新增模块只改这张表，不动调度逻辑。
 
-## 5. 框架包（`modules/classification/fish_train/`，seg 单向复用）
+## 5. 框架包（每个模块自带一份，互不引用）
 
-YOLO26 训练框架物理位于二分类模块内：`modules/classification/fish_train/` —— `config.py`（配置结构与校验）、`labels.py`（类别契约）、`seed.py`、`envinfo.py`、`engine/`（train/evaluate/export/run 循环）、`datasets/`（RAS-MortDB 等格式转换）。
+每个训练模块自带一份 YOLO26 框架副本，当前内容相同，但**分别维护**：
 
-- `cls`：直接使用本模块内的框架。
-- `seg`：通过 `sys.path` 复用同一套框架（**唯一允许的方向性复用 seg → cls**），不得反向依赖；要改框架必须走跨模块 PR。
-- `underwater`：只用 `labels.py` 的类别契约做数据校验，不做训练。
+- `cls`：`modules/classification/fish_train/`（框架与基线由刘浩洋提交，现由本模块维护）。
+- `seg`：`modules/segmentation/fish_train/`（本模块自己的副本，独立演进，不 import 其它模块）。
+- `underwater`：只有接口声明，不涉及框架。
 
-框架改动必须单独 PR，说明对三个模块的影响，并邀请各模块主责 review。详见 [model-training-strategy.md](./model-training-strategy.md)。
+框架内容：`config.py`（配置结构与校验）、`labels.py`（类别契约）、`seed.py`、`envinfo.py`、`engine/`（train/evaluate/export/run 循环）、`datasets/`（格式转换）。
 
-规则：模块只读；改动必须单独 PR，说明对三个模块的影响，并邀请各模块主责 review。详见 [model-training-strategy.md](./model-training-strategy.md)。
+两份副本目前一致，但改一份不影响另一份；如果一个修复两边都需要，在 Issue 里说明，由两边各自提交。类别契约（`live_fish`=0、`dead_fish`=1）两边必须保持一致，改顺序要先协商。
 
 ## 6. 模块之间怎么协作（数据契约）
 

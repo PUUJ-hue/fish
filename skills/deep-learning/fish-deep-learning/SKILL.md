@@ -35,7 +35,7 @@ training/
 
 1. **模块只暴露 `api.py`**：`MODULE`/`TITLE`/`OWNER`/`TASK` + `describe()`/`load_config()`/`train()`/`evaluate()`/`export()`。模块内部怎么实现、放哪些文件，自己决定。
 2. **模块之间不互相 import**：需要跨模块的动作一律由 `training/control/run.py` 调用接口完成；新增模块只在 `MODULES` 注册表加一行。
-3. **框架包位于二分类模块内**：`training/modules/classification/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）不含业务逻辑，模块不能改；要改单独 PR 并说明对三个模块的影响。
+3. **每个模块自带框架副本**：`modules/classification/fish_train/` 与 `modules/segmentation/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`），当前内容相同但**分别维护、互不引用**。只改自己模块那份；另一份需要同步时在 Issue 里说明。
 4. **模块之间只通过数据契约协作**：`underwater` 产出数据集版本 + manifest，`cls`/`seg` 在自己配置里引用数据路径（`--override data.root=...`），不复制对方的代码。
 
 ## 三个模块与主责
@@ -55,7 +55,7 @@ training/
 3. **实验记录一实验一文件**：`docs/model/EXP-NNN-<短名>.md`，写明模块代号、数据集版本、配置路径、命令和指标。
 4. **数据版本只追加**：`docs/datasets/dataset-registry.md` 登记新版本，不改已有条目。
 5. **不跨目录改代码**：需要别人配合就在 Issue 里说，由主责改，不要直接 edit 对方文件夹。
-6. **框架单独 PR**：动 `modules/classification/fish_train/`、`modules/classification/tools/`、`tests/` 时，一个 PR 只做这一件事，并邀请三个模块主责 review。
+6. **框架改动限本模块**：动 `modules/<module>/fish_train/` 或 `modules/<module>/tools/` 时只影响自己模块；`tests/` 是跨模块测试，改动单独 PR。
 
 ## 控制程序用法
 
@@ -76,7 +76,7 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 - `docs/design/modules/live-dead-classification.md`（`cls`）
 - `docs/design/modules/live-fish-segmentation.md`（`seg`）
 - `docs/design/modules/underwater-data-processing.md`（`underwater`）
-- `docs/design/modules/model-training-strategy.md`（框架包与调参规范）
+- `docs/design/modules/model-training-strategy.md`（框架与调参规范）
 - `docs/design/modules/dead-fish-recognition.md`（历史，已并入 `cls`）
 
 ## 数据集和标签
@@ -98,7 +98,7 @@ python training/control/run.py --module cls --action evaluate --weights runs/cls
 
 - 训练和 GPU 推理保留 Python/PyTorch；业务 API、任务编排和前端用 TypeScript。
 - 结果契约包含 `schemaVersion`、`jobId`、`attemptId`、`timestampMs`、类别、置信度、坐标、`trackId`、健康状态和大小单位。
-- 类别契约固定：`live_fish`=0、`dead_fish`=1，由 `modules/classification/fish_train/labels.py` 统一提供；死鱼**永远不输出掩码**。
+- 类别契约固定：`live_fish`=0、`dead_fish`=1，由各模块 `fish_train/labels.py` 提供（两份必须一致，改顺序先协商）；死鱼**永远不输出掩码**。
 - 可变帧率视频用媒体真实时间戳；不能只用 `frameIndex / fps`。
 - 没有标定时只输出像素或相对大小；不输出厘米或真实体积。
 - 疑似死鱼必须独立颜色并带“疑似/待复核”文案。

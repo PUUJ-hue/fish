@@ -7,6 +7,6 @@
 - 类别级 box/mask 指标汇总
 
 不放通用训练逻辑：配置、训练/评估/导出循环由二分类模块的框架包
-`training/modules/classification/fish_train` 提供（只读复用，seg → cls 单向依赖）。
+`training/modules/segmentation/fish_train` 提供（本模块自带，独立维护）。
 
 新增文件时同步更新 `modules/segmentation/README.md` 的目录说明。
