@@ -3,7 +3,7 @@
 活鱼实例分割的**接口实现**。本模块是一个独立文件夹，只暴露 `api.py` 里的接口，
 其它模块不 import 这里，跨模块动作由 `training/control/run.py` 调度。
 
-**主责（初始建议）：刘浩洋。** 与二分类模块共用同一套共享内核和接口形状，只是 `task: segment`、数据和指标不同。
+**主责（初始建议）：刘浩洋。** 与二分类模块共用同一套框架（`modules/classification/fish_train`）和接口形状，只是 `task: segment`、数据和指标不同。
 
 ## 接口（`api.py`）
 
@@ -19,18 +19,18 @@
 ```powershell
 python training/control/run.py --module seg --action describe
 python training/control/run.py --module seg --action dry-run
-python training/control/run.py --module seg --action train --config training/configs/exp-002-usis10k-seg.yaml
+python training/control/run.py --module seg --action train --config training/modules/segmentation/segmentation/configs/exp-002-usis10k-seg.yaml
 ```
 
 ## 边界
 
 - **负责**：分割配置、掩码质量与后处理、box+mask 指标、分割结构与预训练权重选择、实验记录。
-- **不负责**：二分类（`modules/classification/`）、水下数据（`modules/underwater/`）、共享内核（`training/framework/`）、跟踪与结果视频渲染（`model-service`）。
+- **不负责**：二分类（`modules/classification/`）、水下数据（`modules/underwater/`）、框架包（`modules/classification/fish_train/`）、跟踪与结果视频渲染（`model-service`）。
 
 ## 已有基础
 
-- 共享内核：`training/framework/fish_train/`（`task: segment` 复用同一套训练/评估/导出循环）——**只读**
-- 基线配置：`training/configs/exp-002-usis10k-seg.yaml`（单类 `live_fish`，公开水下掩码数据 USIS10K 一类）
+- 框架：`training/modules/classification/fish_train/`（本模块内）（`task: segment` 复用同一套训练/评估/导出循环）——**只读**
+- 基线配置：`training/modules/segmentation/segmentation/configs/exp-002-usis10k-seg.yaml`（单类 `live_fish`，公开水下掩码数据 USIS10K 一类）
 - 死鱼没有公开掩码数据，也没有标注要求，**死鱼永远不输出掩码**
 
 ## 目录约定

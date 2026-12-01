@@ -21,7 +21,7 @@ description: Use for every fish repository task that creates or changes an Issue
 
 - 模型工作统一归入“模型训练/图像识别总模块”，下设三个功能模块，**一个模块一个主文件夹、只暴露 `api.py` 接口**：`cls` 活鱼死鱼二分类（`training/modules/classification/`）、`seg` 活鱼实例分割（`training/modules/segmentation/`）、`underwater` 水下数据（`training/modules/underwater/`）。
 - **模块之间不互相 import**：跨模块动作统一由控制程序 `training/control/run.py` 调用各模块 `api.py` 完成；新增模块只在控制程序的 `MODULES` 注册表加一行。
-- 共享内核对模块只读：`training/framework/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）、`scripts/`、`tests/` 和基线配置；改动必须单独 PR 并说明对三个模块的影响。
+- 框架包（二分类模块内，seg 单向复用）：`training/modules/classification/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）、`tools/`、`tests/` 和基线配置；改动必须单独 PR 并说明对三个模块的影响。
 - 模块之间只通过数据契约协作（例如 `underwater` 产出数据集版本，`cls`/`seg` 在配置里引用路径）。
 - 初始主责只是当前迭代的协调人，不是永久职责；人员、模块和协作关系可以在 Issue 评论或新 PR 中变更。
 - 一个人可以同时参与多个模块，多个成员也可以共同维护一个模块；不设人工标注固定岗位，只登记数据来源、标签格式、版本、划分和质量检查。
@@ -33,7 +33,7 @@ description: Use for every fish repository task that creates or changes an Issue
 - 分支名带模块代号：`train/cls-<短名>`（活鱼死鱼二分类）、`train/seg-<短名>`（活鱼实例分割）、`train/underwater-<短名>`（水下数据）；纯文档用 `docs/<短名>`。
 - 合并顺序：个人分支 → `main`（仓库维护者合并），中间没有第二层集成分支。
 - `model/framework` 已归档只读：不再从它开分支，新工作不要往它推送；历史提交仍可查。
-- 改共享内核（`training/framework/fish_train/{config.py,labels.py,engine/,datasets/}`、`training/tools/`、`training/tests/`）时单独开 PR，写明对另外两个模块的影响，并由内核维护者 review。
+- 改框架（`training/modules/classification/fish_train/{config.py,labels.py,engine/,datasets/}`、`training/modules/classification/tools/`、`training/tests/`）时单独开 PR，写明对另外两个模块的影响，并由框架维护者 review。
 - 非模型组的工作同样从 `main` 开分支，规则一致。
 
 ## 分支示例

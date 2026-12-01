@@ -3,12 +3,19 @@
 本文件是该模块**唯一对外入口**：其它模块不 import 这里，只有
 ``training/control/run.py`` 会按模块代号加载并调用下列函数。
 
-主责（初始建议）：姜瀚镇。代码基线由刘浩洋提交。
+目录（全部在本模块内，自包含）：
 
-目录：
-    training/modules/classification/   本模块（configs/、src/）
-    training/framework/                共享内核（只读）
-    training/configs/                  共享基线配置（exp-001 二分类）
+    training/modules/classification/
+    ├─ api.py           本文件：模块接口
+    ├─ fish_train/      YOLO26 训练框架（配置/类别契约/训练-评估-导出循环/数据转换）
+    ├─ configs/         基线 exp-001-ras-mortdb.yaml + cls-NNN-*.yaml
+    ├─ tools/           数据准备工具（RAS-MortDB 转换、smoke 数据、下载）
+    └─ README.md
+
+主责（初始建议）：姜瀚镇。框架与基线由刘浩洋提交。
+
+分割模块（``modules/segmentation``）复用本模块的 ``fish_train`` 框架包，
+这是唯一允许的方向性复用（seg → cls），不得反向依赖。
 """
 
 from __future__ import annotations
@@ -21,13 +28,13 @@ MODULE = "cls"
 TITLE = "活鱼死鱼二分类"
 OWNER = "姜瀚镇"
 TASK = "detect"
-#: 相对 ``training/`` 的默认配置（基线保留在共享 configs，新实验放本模块 configs/）
-DEFAULT_CONFIG = "configs/exp-001-ras-mortdb.yaml"
+#: 相对 ``training/`` 的默认配置
+DEFAULT_CONFIG = "modules/classification/configs/exp-001-ras-mortdb.yaml"
 
 TRAINING_ROOT = Path(__file__).resolve().parents[2]
-FRAMEWORK = TRAINING_ROOT / "framework"
-if str(FRAMEWORK) not in sys.path:
-    sys.path.insert(0, str(FRAMEWORK))
+MODULE_ROOT = Path(__file__).resolve().parent
+if str(MODULE_ROOT) not in sys.path:
+    sys.path.insert(0, str(MODULE_ROOT))
 
 from fish_train.config import Config, load_config as _load_config  # noqa: E402
 from fish_train.engine import evaluate as _evaluate  # noqa: E402
@@ -43,7 +50,8 @@ def describe() -> dict[str, Any]:
         "owner": OWNER,
         "task": TASK,
         "default_config": str(default_config_path()),
-        "configs_dir": str(TRAINING_ROOT / "modules" / "classification" / "configs"),
+        "configs_dir": str(MODULE_ROOT / "configs"),
+        "framework": str(MODULE_ROOT / "fish_train"),
     }
 
 

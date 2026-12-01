@@ -31,7 +31,7 @@ python training/control/run.py --list                          # 列出模块与
 python training/control/run.py --module cls --action describe  # 模块元信息
 python training/control/run.py --module cls --action dry-run   # 只解析并打印配置
 python training/control/run.py --module cls --action train --override train.epochs=20
-python training/control/run.py --module seg --action train --config training/configs/exp-002-usis10k-seg.yaml
+python training/control/run.py --module seg --action train --config training/modules/segmentation/segmentation/configs/exp-002-usis10k-seg.yaml
 python training/control/run.py --module cls --action evaluate --weights runs/cls/exp-001/weights/best.pt
 python training/control/run.py --module cls --action export --weights runs/cls/exp-001/weights/best.pt
 ```

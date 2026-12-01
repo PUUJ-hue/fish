@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 程鹏炜 | 前端、后端、部署、测试、模型接口协调 | 负责模块接口契约、控制程序与任务状态约束，不单方面决定模型指标 | 页面/API、任务状态机、接口契约文档、联调和发布验收 |
 | 姜瀚镇 | `cls`：活鱼/死鱼二分类接口实现（配置、数据转换与校验、类别级指标、误报漏报、分层评估） | 二分类基线代码由刘浩洋提交；初始建议主责 `cls` | `cls` 模块 `api.py`、配置与评估、实验记录和工作报告 |
-| 刘浩洋 | `seg`：活鱼实例分割接口实现（分割配置、掩码质量与后处理、box+mask 指标、结构与预训练权重）+ 共享内核维护 | 已提交 YOLO26 内核、二分类基线（EXP-001）；初始建议主责 `seg`，并维护 `training/framework/` | `seg` 模块 `api.py`、配置与评估、内核维护、实验记录和工作报告 |
+| 刘浩洋 | `seg`：活鱼实例分割接口实现（分割配置、掩码质量与后处理、box+mask 指标、结构与预训练权重）+ 框架维护 | 已提交 YOLO26 内核、二分类基线（EXP-001）；初始建议主责 `seg`，并维护 `training/modules/classification/fish_train/` | `seg` 模块 `api.py`、配置与评估、内核维护、实验记录和工作报告 |
 | 潘宇恒 | `underwater`：水下数据接口（清洗、增强算法、数据集版本与 manifest） | 初始建议主责 `underwater`；当前只有接口声明，尚未实现 | 数据版本、manifest、对照实验和工作报告 |
 
 模型组三人各主责一个模块，主责可变（以 Issue/PR 为准）。人工标注不作为单独岗位分工；团队只要求记录数据来源、已有标签格式、版本、划分和质量检查。
@@ -24,7 +24,7 @@
 ├─ cls        活鱼死鱼二分类    training/modules/classification/   （主责：姜瀚镇）
 ├─ seg        活鱼实例分割      training/modules/segmentation/     （主责：刘浩洋）
 ├─ underwater 水下数据          training/modules/underwater/       （主责：潘宇恒）
-├─ framework/ 共享内核（只读）  training/framework/fish_train/
+│  (框架)     fish_train         training/modules/classification/fish_train/
 └─ control/   控制程序          training/control/run.py
 ```
 
@@ -32,7 +32,7 @@
 
 1. 每个模块只通过 `modules/<module>/api.py` 暴露 `describe`/`load_config`/`train`/`evaluate`/`export`；内部实现与目录自行决定。
 2. 模块之间**不互相 import**；跨模块动作由 `training/control/run.py` 调用接口完成，新增模块只改控制程序的 `MODULES` 注册表。
-3. 共享内核 `training/framework/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）以及 `scripts/`、`tests/`、基线配置：模块只读；改动单独 PR 并说明对三个模块的影响。
+3. 框架包 `training/modules/classification/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）、`tools/`、`tests/`、基线配置：模块只读；改动单独 PR 并说明对三个模块的影响。
 4. 模块之间只通过数据契约协作：`underwater` 产出数据集版本 + manifest，`cls`/`seg` 在配置里引用路径，不复制对方代码。
 
 ### 1.2 模块认领和变更
@@ -40,7 +40,7 @@
 1. 每项模型工作在 Issue 中填写 `业务模块`（`cls`/`seg`/`underwater`）、`初始主责`、`协作人` 和 `交付物`。
 2. 主责只是当前迭代的协调人，不代表永久负责人；任务推进中可以在 Issue 评论或新 PR 中变更。
 3. 代码、配置、实验报告和结果证据必须说明属于哪个模块；跨模块改动要同时邀请相关模块成员 Review。
-4. 共享内核由维护者负责，其他模块只读；要改必须先开独立 PR 说明对另外两个模块的影响。
+4. 框架由维护者负责，其他模块只读；要改必须先开独立 PR 说明对另外两个模块的影响。
 5. 防覆盖：配置一实验一文件（`modules/<module>/configs/<cls|seg>-NNN-*.yaml`）、结果目录按模块前缀（`runs/<cls|seg|underwater>/<exp-id>/`）、实验记录一实验一文件，禁止改写别人的配置和 run 目录。
 6. 分支 `train/<cls|seg|underwater>-<短名>` 直接从 `main` 开、PR 直对 `main`；`model/framework` 已归档只读。
 
