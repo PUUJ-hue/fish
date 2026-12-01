@@ -19,28 +19,29 @@ description: Use for every fish repository task that creates or changes an Issue
 
 ## 模块与分工
 
-- 模型工作统一归入“模型训练/图像识别总模块”，下设两个业务子模块：正常鱼类分割、死鱼识别。
-- 训练策略与超参数、水下数据增强与处理、评估与推理交付是横向能力，任何模型成员都可以认领或协作。
+- 模型工作统一归入“模型训练/图像识别总模块”，下设三个低耦合模块（每个模块一个文件夹）：`cls` 活鱼死鱼二分类（`training/modules/classification/`）、`seg` 活鱼实例分割（`training/modules/segmentation/`）、`aug` 水下算法（`training/modules/augmentation/`）。
+- 共享框架 `training/src/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`）、`scripts/`、`tests/` 和基线配置由框架维护者负责，三个模块只读；改动必须单独 PR。
 - 初始主责只是当前迭代的协调人，不是永久职责；人员、模块和协作关系可以在 Issue 评论或新 PR 中变更。
 - 一个人可以同时参与多个模块，多个成员也可以共同维护一个模块；不设人工标注固定岗位，只登记数据来源、标签格式、版本、划分和质量检查。
 
-## 分支基线（模型组）
+## 分支基线（模型组已改为直连 main）
 
-模型组三人（潘宇恒、姜瀚镇、刘浩洋）的改动**一律从 `model/framework` 开分支，不从 `main` 开**。
+模型组三人（潘宇恒、姜瀚镇、刘浩洋）的改动**直接从最新 `main` 开分支，PR 直接对 `main`**，不再经过中转集成分支。
 
-- `model/framework`：模型组共享基线，由模型负责人维护，定期从 `main` 同步。
-- 个人分支：从 `model/framework` 拉，命名 `model/<实验编号或任务>`、`docs/<scope>-<短名>`、`fix/<scope>-<短名>`。
-- 需要改共享基线本身（框架、数据契约、评估口径）时，也在 `model/framework` 上提交并写清原因。
-- 合并顺序：个人分支 → `model/framework`（模型组内评审）→ `main`（仓库维护者）。
-- 非模型组的工作仍按默认规则从 `main` 开分支。
+- 分支名带模块代号：`train/cls-<短名>`（活鱼死鱼二分类）、`train/seg-<短名>`（活鱼实例分割）、`train/aug-<短名>`（水下算法）；纯文档用 `docs/<短名>`。
+- 合并顺序：个人分支 → `main`（仓库维护者合并），中间没有第二层集成分支。
+- `model/framework` 已归档只读：不再从它开分支，新工作不要往它推送；历史提交仍可查。
+- 改共享框架（`training/src/fish_train/{config.py,labels.py,engine/,datasets/}`、`training/scripts/`）时单独开 PR，写明对另外两个模块的影响，并由框架维护者 review。
+- 非模型组的工作同样从 `main` 开分支，规则一致。
 
 ## 分支示例
 
 ```text
-# 模型组：基于 model/framework
-model/exp-001-ras-mortdb
-model/exp-002-usis10k-seg
-docs/ras-mortdb-dataset-report
+# 模型组：基于 main，分支名带模块代号
+train/cls-ras-mortdb-baseline
+train/seg-usis10k-baseline
+train/aug-underwater-color
+docs/dataset-registry-v2
 
 # 其他模块：基于 main
 feat/123-video-upload

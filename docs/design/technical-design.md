@@ -178,20 +178,31 @@ GET    /api/v1/internal/worker/jobs/:id/artifacts/:name
 
 ### 3.4 模型训练/图像识别业务模块
 
-模型训练不是按个人固定职责拆分，而是按业务模块和横向能力协作。当前总模块下有两个业务子模块：
+模型工作拆成**三个低耦合模块**，每个模块一个文件夹（`training/modules/<module>/`），各有一名初始主责（可变更），共享同一套环境、配置、数据版本、实验记录和评估口径：
 
-- **正常鱼类分割**：识别 `live_fish`，输出检测框和实例掩码，为跟踪、数量统计、大小估计提供输入。
-- **死鱼识别**：识别 `dead_fish` 或疑似死亡状态，输出框、置信度和健康状态；首版不要求死鱼掩码。
+```text
+模型训练/图像识别总模块
+├─ cls  活鱼死鱼二分类   training/modules/classification/
+├─ seg  活鱼实例分割     training/modules/segmentation/
+└─ aug  水下算法         training/modules/augmentation/
+```
 
-横向能力包括训练策略与超参数、水下数据增强与处理、评估与推理交付。模型成员可以跨模块认领，初始主责以 Issue/PR 为准，可以随迭代变更。刘浩洋已提交 `training/` 的 YOLO26 共享 baseline 框架，后续业务主责不因此固定。
+- **`cls`**：`live_fish` / `dead_fish` 二分类（`task: detect`）的配置、数据转换与校验、类别级指标、死鱼误报漏报和场景分层评估。已由刘浩洋提交基线框架与 EXP-001。
+- **`seg`**：`live_fish` 实例分割（`task: segment`）的配置、掩码质量与后处理、box+mask 指标、分割结构与预训练权重。基线配置为 `exp-002-usis10k-seg.yaml`。
+- **`aug`**：水下颜色、浑浊、反光、折射、低照度、遮挡增强与数据处理策略；默认走离线数据版本，不改训练核心代码。
 
-两个业务子模块和横向能力各自的详细设计放在 `docs/design/modules/`，每项模型工作在 Issue/PR 和工作报告中写明模块归属、初始主责、协作人和对应设计文件：
+共享框架 `training/src/fish_train/`（`config.py`、`labels.py`、`seed.py`、`envinfo.py`、`engine/`、`datasets/`）、`training/scripts/`、`training/tests/` 和基线配置由框架维护者负责，三个模块只读；要改必须单独 PR。
+
+防覆盖约定：分支 `train/<cls|seg|aug>-<短名>` 直接从 `main` 开、PR 直对 `main`；配置一实验一文件（`modules/<module>/configs/<cls|seg|aug>-NNN-*.yaml`）；结果目录 `runs/<cls|seg|aug>/<exp-id>/`；跨模块改动单独 PR。`model/framework` 已归档只读。
+
+模块详细设计：
 
 - [模型训练/图像识别总模块](modules/model-image-understanding.md)
-- [正常鱼类分割](modules/live-fish-segmentation.md)
-- [死鱼识别](modules/dead-fish-recognition.md)
-- [训练策略与超参数](modules/model-training-strategy.md)
-- [水下数据增强与处理](modules/underwater-data-processing.md)
+- [活鱼死鱼二分类（cls）](modules/live-dead-classification.md)
+- [活鱼实例分割（seg）](modules/live-fish-segmentation.md)
+- [水下算法（aug）](modules/underwater-data-processing.md)
+- [共享训练框架与调参规范](modules/model-training-strategy.md)
+- [历史：死鱼识别](modules/dead-fish-recognition.md)（已并入 `cls`，仅作参考）
 
 ## 4. 页面改造导致的变动
 
