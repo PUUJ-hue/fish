@@ -6,6 +6,7 @@
 
 - [产品需求文档](docs/requirements/product-requirements.md)
 - [详细设计文档](docs/design/technical-design.md)
+- [模型模块详细设计](docs/design/modules/model-image-understanding.md)
 - [团队协作与仓库规范](docs/team/project-governance.md)
 - [模型实验记录模板](docs/model/experiment-record-template.md)
 - [死鱼数据集选择与维护规范](docs/datasets/dead-fish-dataset-selection.md)
@@ -37,9 +38,21 @@ training/                 # Python 训练工程
 前置环境：Node.js 22+、pnpm 10+。项目使用 pnpm workspace，不要在子目录单独初始化另一套包管理器。
 
 ```powershell
+# Windows 用户可先把 pnpm 的依赖 store 和元数据缓存放到 D 盘；路径按本机磁盘调整。
+pnpm config set store-dir D:\\pnpm-store
+pnpm config set cache-dir D:\\pnpm-cache
+
 pnpm install
 pnpm dev
 ```
+
+如果安装时遇到镜像连接重置，可只对本次安装切换 npm 官方源：
+
+```powershell
+pnpm install --registry=https://registry.npmjs.org
+```
+
+`store-dir` 和 `cache-dir` 是 pnpm 的全局配置，不会把个人机器路径提交到仓库；`pnpm-lock.yaml` 用于固定依赖版本，正常情况下应使用 `pnpm install --frozen-lockfile` 安装。
 
 - Web：`http://localhost:5173`
 - API：`http://localhost:3001/api/v1/health`
@@ -113,11 +126,14 @@ Copy-Item .\skills\deep-learning\fish-deep-learning $skillRoot -Recurse -Force
 3. 按工作起始日期、姓名和工作内容创建报告目录：
 
    ```text
-   docs/reports/YYYY-MM-DD-姓名-工作内容/工作报告.md
+   docs/reports/YYYY-MM-DD-姓名-工作内容/
+   ├─ 工作报告.md
+   ├─ evidence-01-页面或命令.png
+   └─ evidence-02-结果或日志.png
    ```
 
 4. 加载对应 skill，按需求/设计文档中的接口和验收标准工作。
-5. 本地验证并把命令、结果、截图/视频、模型版本或数据集版本写入报告和 PR。
+5. 本地验证并把命令、结果、PNG 截图/视频、模型版本或数据集版本写入报告和 PR。截图和 `工作报告.md` 必须放在同级目录；没有截图工具时可以让 Agent 协助截图，提交前由维护者检查并清理敏感信息。
 6. 推送个人分支，创建 PR，关联 Issue，邀请对应模块成员 Review。
 7. 修复 Review 意见；由仓库维护者合并到 `main`，验证完成后再关闭 Issue。
 
