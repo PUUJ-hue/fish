@@ -6,6 +6,7 @@
 
 - [产品需求文档](docs/requirements/product-requirements.md)
 - [详细设计文档](docs/design/technical-design.md)
+- [模型模块详细设计](docs/design/modules/model-image-understanding.md)
 - [团队协作与仓库规范](docs/team/project-governance.md)
 - [模型实验记录模板](docs/model/experiment-record-template.md)
 - [死鱼数据集选择与维护规范](docs/datasets/dead-fish-dataset-selection.md)
