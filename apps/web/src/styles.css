@@ -36,3 +36,49 @@ h2 { margin: 0; font-size: 1.35rem; letter-spacing: -.035em; }
 .panel-note { margin: 22px 0 0; color: #71817f; font-size: .82rem; line-height: 1.6; }
 .report-preview { display: flex; justify-content: space-between; gap: 32px; margin-top: 18px; padding: 30px 28px; }.report-preview p:not(.eyebrow) { max-width: 570px; color: #617277; line-height: 1.6; }.report-placeholder { display: grid; min-width: 240px; place-content: center; justify-items: center; padding: 22px; border-radius: 16px; background: #18252b; color: white; text-align: center; }.report-placeholder span { color: #83dac0; font-size: 2rem; }.report-placeholder strong { margin-top: 8px; font-size: .88rem; }.report-placeholder small { margin-top: 5px; color: #9aaead; }
 @media (max-width: 760px) { .topbar, .hero, .report-preview { display: block; }.topbar nav { margin-top: 18px; flex-wrap: wrap; }.hero-status { display: inline-block; margin-top: 24px; }.workspace-grid { grid-template-columns: 1fr; }.report-placeholder { min-width: 0; margin-top: 24px; } }
+
+/* ---------- 任务列表 / 详情 / 报告 ---------- */
+.workspace-grid > .panel:nth-child(3) { grid-column: 1 / -1; min-height: 0; }
+.panel-wide { grid-column: 1 / -1; max-width: 100%; min-height: 0; padding: 28px; border: 1px solid #d5e1dc; border-radius: 24px; background: rgba(255,255,255,.72); box-shadow: 0 18px 50px rgba(55, 83, 74, .07); }
+.heading-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
+
+.field { display: grid; gap: 6px; margin-bottom: 14px; font-size: .82rem; color: #617277; }
+.field input { padding: 11px 13px; border: 1px solid #cddbd5; border-radius: 12px; background: #f7fbf9; font: inherit; font-size: .9rem; color: #18252b; }
+.field input:focus { outline: 2px solid #9ed8c7; outline-offset: 1px; }
+
+.ghost-button { margin-top: 12px; padding: 10px 16px; border: 1px solid #cddbd5; border-radius: 12px; background: #fff; color: #0e7c68; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.ghost-button:hover { background: #f1f8f5; }
+.ghost-button:disabled { cursor: wait; opacity: .55; }
+
+.status-pill { display: inline-block; padding: 4px 9px; border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.status-pill.queued { background: #fdf0d8; color: #a4691a; }
+.status-pill.running { background: #dcecff; color: #1c5fa8; }
+.status-pill.succeeded { background: #d9f1e8; color: #0e7c68; }
+.status-pill.failed { background: #fbe1dd; color: #b4493e; }
+.status-pill.cancelled { background: #e7edeb; color: #617277; }
+
+.progress-track { width: 100%; height: 8px; margin: 2px 0 4px; overflow: hidden; border-radius: 999px; background: #e2ebe7; }
+.progress-track.large { height: 12px; margin: 0 0 20px; }
+.progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0e7c68, #4cc4a1); transition: width .4s ease; }
+
+.data-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: .84rem; }
+.data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid #e3ece8; text-align: left; vertical-align: middle; }
+.data-table th { color: #617277; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table small { color: #71817f; }
+.task-table td { white-space: nowrap; }
+
+.section-title { margin: 30px 0 6px; font-size: .95rem; letter-spacing: -.01em; }
+
+.report-view { margin-top: 6px; }
+.report-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.report-header h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; }
+.report-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.metric-card { display: grid; gap: 4px; padding: 16px; border: 1px solid #dce7e2; border-radius: 16px; background: #f7fbf9; }
+.metric-card span { color: #71817f; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.metric-card strong { font-size: 1.5rem; letter-spacing: -.03em; }
+.metric-card small { color: #71817f; font-size: .72rem; }
+
+.limitation-list { margin: 6px 0 0; padding-left: 20px; color: #617277; font-size: .84rem; line-height: 1.7; }
+.result-video { width: 100%; max-height: 520px; margin-top: 8px; border-radius: 16px; background: #0d1517; }

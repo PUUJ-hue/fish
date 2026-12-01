@@ -1,0 +1,99 @@
+import type { Report } from "@fish/contracts";
+
+/** 报告视图：只展示后端返回的结构化字段，不重新计算任何指标。 */
+export function ReportView({ report }: { report: Report }) {
+  return (
+    <div className="report-view">
+      <div className="report-header">
+        <div>
+          <p className="eyebrow">Report</p>
+          <h2>{report.video.fileName}</h2>
+        </div>
+        <span className="badge">schema {report.schemaVersion}</span>
+      </div>
+
+      <div className="report-metrics">
+        <div className="metric-card">
+          <span>平均单帧鱼数</span>
+          <strong>{report.counts.averageFishPerFrame.toFixed(2)}</strong>
+          <small>单帧检测均值</small>
+        </div>
+        <div className="metric-card">
+          <span>视频内鱼数（轨迹）</span>
+          <strong>{report.counts.trackCount}</strong>
+          <small>跟踪去重后</small>
+        </div>
+        <div className="metric-card">
+          <span>正常 / 疑似死亡 / 不确定</span>
+          <strong>
+            {report.health.normal} / {report.health.suspectedDead} / {report.health.uncertain}
+          </strong>
+          <small>需人工复核</small>
+        </div>
+        <div className="metric-card">
+          <span>尺寸口径</span>
+          <strong>{report.size.unit === "pixel" ? "像素" : "相对大小"}</strong>
+          <small>{report.size.note ?? "未标定不做物理单位换算"}</small>
+        </div>
+      </div>
+
+      {report.counts.note && <p className="panel-note">{report.counts.note}</p>}
+
+      <h3 className="section-title">种类分布</h3>
+      <table className="data-table">
+        <thead>
+          <tr><th>类别</th><th>数量</th><th>占比</th><th>平均置信度</th></tr>
+        </thead>
+        <tbody>
+          {report.species.map((item) => (
+            <tr key={item.label}>
+              <td>{item.label}</td>
+              <td>{item.count}</td>
+              <td>{(item.ratio * 100).toFixed(1)}%</td>
+              <td>{item.averageConfidence !== undefined ? item.averageConfidence.toFixed(2) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3 className="section-title">处理信息</h3>
+      <div className="metric-list">
+        <div><span>模型</span><strong>{report.processing.modelName}</strong></div>
+        <div><span>模型版本</span><strong>{report.processing.modelVersion}</strong></div>
+        <div><span>处理耗时</span><strong>{report.processing.durationMs !== undefined ? `${(report.processing.durationMs / 1000).toFixed(1)}s` : "—"}</strong></div>
+        <div><span>attempt</span><strong>{report.processing.attemptId ?? "—"}</strong></div>
+        <div><span>生成时间</span><strong>{new Date(report.generatedAt).toLocaleString()}</strong></div>
+      </div>
+
+      <h3 className="section-title">需要人工关注的时间段</h3>
+      {report.risks.length === 0 ? (
+        <p className="panel-note">没有记录风险时间段。</p>
+      ) : (
+        <table className="data-table">
+          <thead><tr><th>类型</th><th>时间</th><th>说明</th></tr></thead>
+          <tbody>
+            {report.risks.map((risk, index) => (
+              <tr key={`${risk.type}-${index}`}>
+                <td>{risk.type}</td>
+                <td>
+                  {(risk.startMs / 1000).toFixed(1)}s
+                  {risk.endMs !== undefined ? ` - ${(risk.endMs / 1000).toFixed(1)}s` : ""}
+                </td>
+                <td>{risk.note ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {report.limitations && report.limitations.length > 0 && (
+        <>
+          <h3 className="section-title">限制说明</h3>
+          <ul className="limitation-list">
+            {report.limitations.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

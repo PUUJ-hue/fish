@@ -4,6 +4,7 @@ import type {
   AnalysisJobPage,
   AuthLoginRequest,
   AuthRegisterRequest,
+  JobAttempt,
   Report,
   VideoAsset,
   VideoPage,
@@ -90,7 +91,22 @@ export const apiClient = {
   listAnalysisJobs: (page = 1, pageSize = 20) =>
     request<AnalysisJobPage>(`/analysis-jobs?page=${page}&pageSize=${pageSize}`),
   getAnalysisJob: (id: string) => request<AnalysisJob>(`/analysis-jobs/${id}`),
+  listJobAttempts: (id: string) =>
+    request<{ items: JobAttempt[] }>(`/analysis-jobs/${id}/attempts`),
   cancelAnalysisJob: (id: string) =>
     request<AnalysisJob>(`/analysis-jobs/${id}/cancel`, { method: "POST" }),
   getReport: (jobId: string) => request<Report>(`/analysis-jobs/${jobId}/report`),
+  /**
+   * 结果视频需要 Bearer token，<video src> 带不了请求头，所以先取 blob 再播放。
+   * MVP 限制：视频会整个读进内存，大文件后续改成短期签名 URL。
+   */
+  fetchResultVideo: async (jobId: string): Promise<string | undefined> => {
+    const token = getAccessToken();
+    const response = await fetch(`${API_BASE_URL}/analysis-jobs/${jobId}/result-video`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!response.ok) return undefined;
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  },
 };

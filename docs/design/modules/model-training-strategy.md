@@ -1,25 +1,63 @@
-# 训练策略与超参数横向能力设计
+# 共享内核与调参规范（`training/framework/`）
 
-## 1. 目标
+> 本文件不是独立功能模块，而是 `cls`、`seg`、`underwater` 三个模块共同依赖的**共享内核**（`training/framework/fish_train/`）的维护规范。
+> 三个模块的边界与接口契约见 [总模块](./model-image-understanding.md)。
 
-为正常鱼类分割和死鱼识别提供可比较的训练策略实验，不复制两套训练脚本。所有实验复用 `training/` 的配置校验、run 目录、评估和导出入口。
+## 1. 定位
 
-## 2. 实验顺序
+共享内核只提供**与业务无关**的通用能力：配置结构与校验、类别契约、随机种子、环境信息、训练/评估/导出循环、数据格式转换。它由内核维护者负责（当前为刘浩洋，内核作者），**所有功能模块只读**。
 
-1. 固定 baseline、数据版本和随机种子。
-2. 一次只改变一个主要超参数：学习率、epoch、batch、weight decay、imgsz、optimizer 或预训练权重。
-3. 再比较 EMA、Cosine 退火、warmup、close mosaic 等训练策略。
-4. 再比较模型层/结构调整和导出优化；模型融合只有在业务收益明确时才做。
-5. 统一比较速度、显存、指标、误报漏报和固定样例视频，不只比较单一 mAP。
+内核不 import 任何模块，也不含二分类/分割/水下数据的业务判断。
 
-## 3. 交付物
+## 2. 组成与归属
 
-- `training/configs/exp-00X-*.yaml`；
-- 可复制的启动命令；
-- 环境信息、数据集版本和 Git commit；
-- 结果 CSV/JSON、权重 SHA256 和固定样例；
-- `docs/model/` 下的实验记录与同级 PNG 证据。
+| 路径 | 内容 | 维护方 |
+|---|---|---|
+| `framework/fish_train/config.py` | `Config`、`AugmentConfig`、校验、`train_kwargs` 映射 | 内核维护者 |
+| `framework/fish_train/labels.py` | 类别契约：`live_fish`=0、`dead_fish`=1、RAS-MortDB 源索引映射 | 内核维护者 |
+| `framework/fish_train/seed.py` / `envinfo.py` | 随机种子、环境信息采集 | 内核维护者 |
+| `framework/fish_train/engine/` | `train` / `evaluate` / `export_onnx` / run 目录与证据落盘 | 内核维护者 |
+| `framework/fish_train/datasets/` | RAS-MortDB 等格式转换、源图键、`data.yaml` 生成 | 内核维护者 |
+| `scripts/` | 底层调试脚本（`train.py`、`evaluate.py`、`export.py`、`run_all.sh`），入口已由 `control/run.py` 承担 | 内核维护者 |
+| `tests/` | 配置、覆盖、CSV、数据转换测试 | 内核维护者 |
+| `configs/exp-001-*`、`configs/exp-002-*`、`configs/smoke*` | 共享基线配置（保留原位，历史引用不失效） | 内核维护者 |
 
-## 4. 可变分工
+## 3. 现有能力（已实现）
 
-这是一项横向能力，可以由任意模型成员认领；认领人不必永久维护所有训练策略。一个成员负责实验设计，另一个成员可以负责复跑或评估，Issue 中写清各自交付物即可。
+- 配置校验：取值域、必填项、`close_mosaic <= epochs` 等规则；命令行 `--override key=value` 覆盖。
+- 增强参数：`AugmentConfig` 提供 Ultralytics 内置字段（`hsv_h/s/v`、`scale`、`fliplr`、`flipud`、`mosaic`、`mixup`、`copy_paste`），直接透传给训练。
+- 训练证据：run 目录写元信息（配置、环境）、`results.csv` → `metrics.jsonl`、`best.pt`/`last.pt` 的 SHA256。
+- 评估/导出：`engine/evaluate.py`、`engine/export.py`（`task` 决定 detect/segment）。
+- 数据转换：`datasets/ras_mortdb.py` 把 RAS-MortDB 转成 YOLO 格式；`datasets/source_key.py` 防源图键泄漏。
+
+## 4. 调参规范（三个模块共用）
+
+1. 先固定基线：数据版本、类别字典、切分、随机种子、输入尺寸、样例视频。
+2. 单一变量：学习率、epoch、batch、weight decay、imgsz、optimizer、预训练权重，一次只改一个。
+3. 训练策略：EMA、Cosine 退火（`cos_lr`）、warmup、`close_mosaic`。
+4. 模型层：结构、融合、导出优化；收益不明确时不要合入基线配置。
+5. 比较口径：速度、显存、指标、误报漏报、固定样例，不只比单一 mAP。
+6. 配置一实验一文件，放各自模块 `configs/`；基线配置改动单独 PR。
+
+## 5. 内核变更流程
+
+1. 单独开 PR（一个 PR 只做一件事），说明对 `cls`、`seg`、`underwater` 的影响。
+2. 邀请三个模块主责 review；涉及类别顺序变化时同步 [总模块](./model-image-understanding.md)。
+3. 补/更新 `training/tests/` 的对应用例。
+4. 需要新增扩展点时（例如给 `underwater` 的 `build_augmentation(config)` 钩子、给 `cls` 的类别级指标输出），在 PR 里写清接口签名和默认行为。
+
+> **未实现的能力**：`engine/` 目前**没有**增强钩子，`underwater` 只能走离线数据版本 + 内置增强字段；分类任务的类别级/分层指标脚本也还没在模块 `src/` 落地。落地前不要在文档或实验里假设它们存在。
+
+## 6. 验收口径
+
+- 干净环境能跑通 smoke 与真实数据前置检查。
+- 每个实验有配置、命令、环境、数据集版本、指标 JSON、权重 SHA256 和固定样例。
+- `python -m pytest training/tests` 通过。
+- 基线配置（`exp-001`/`exp-002`）被改动时，PR 里必须说明影响范围。
+- `python training/control/run.py --list` 能正常列出三个模块（接口契约未被破坏）。
+
+## 7. 风险与后续
+
+- 内核是三个模块的公共依赖，改动影响面大，必须单独 PR，不能夹在实验 PR 里。
+- 基线漂移会让历史实验不可比；基线改动要保留旧配置或明确标注替代关系。
+- 扩展点（增强钩子、分类指标输出）缺失会限制 `underwater`/`cls`，应优先在内核侧补齐。

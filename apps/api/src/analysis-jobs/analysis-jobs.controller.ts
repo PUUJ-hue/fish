@@ -1,11 +1,28 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from "@nestjs/common";
+import type { Response } from "express";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
+import { notFound } from "../common/api-error.js";
+import { streamVideo } from "../common/stream-file.js";
+import { StorageService } from "../videos/storage.service.js";
 import { AnalysisJobsService } from "./analysis-jobs.service.js";
 
 @Controller("analysis-jobs")
 export class AnalysisJobsController {
-  constructor(private readonly jobsService: AnalysisJobsService) {}
+  constructor(
+    private readonly jobsService: AnalysisJobsService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
@@ -31,5 +48,35 @@ export class AnalysisJobsController {
   @Post(":id/cancel")
   cancel(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.jobsService.cancelByUser(id, user);
+  }
+
+  /**
+   * 带标注结果视频：只按当前 attempt 的产物目录下发，原始视频不会被覆盖。
+   * 文件不存在时明确返回 RESULT_VIDEO_NOT_READY，不拿原始视频冒充结果。
+   */
+  @Get(":id/result-video")
+  async resultVideo(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Headers("range") range: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const job = await this.jobsService.getForUser(id, user);
+    if (!job.currentAttemptId) {
+      throw notFound("该任务还没有处理记录");
+    }
+
+    const key = [this.storage.buildResultPrefix(job.id, job.currentAttemptId), "overlay.mp4"].join("/");
+    const absolutePath = this.storage.resolveKey(key);
+    if (!(await this.storage.exists(absolutePath))) {
+      throw notFound("结果视频尚未生成，等待模型服务产出 overlay.mp4");
+    }
+
+    return streamVideo(response, {
+      absolutePath,
+      size: await this.storage.fileSize(absolutePath),
+      mimeType: "video/mp4",
+      range,
+    });
   }
 }
