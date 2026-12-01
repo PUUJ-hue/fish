@@ -16,7 +16,8 @@ training/
 │  │  ├─ tools/                  #   数据准备：prepare_ras_mortdb / make_smoke_dataset / fast_download
 │  │  └─ README.md
 │  ├─ segmentation/              # seg   活鱼实例分割（主责：刘浩洋）
-│  │  ├─ api.py                  #   模块接口；复用 classification/fish_train（单向 seg → cls）
+│  │  ├─ api.py                  #   模块接口
+│  │  ├─ fish_train/             #   本模块自带的 YOLO26 训练框架（与 cls 各自独立）
 │  │  ├─ configs/                #   exp-002-usis10k-seg.yaml（基线）、smoke.yaml、seg-NNN-*.yaml
 │  │  ├─ src/                    #   分割专属实现：掩码质量检查、后处理
 │  │  └─ README.md
@@ -37,7 +38,7 @@ training/
 
 1. **一个功能模块 = 一个主文件夹**，代码、配置、工具都在自己文件夹里；只通过 `api.py` 对外暴露能力。
 2. **模块之间不互相 import**，跨模块动作由 `control/run.py` 调用接口完成；新增模块只改 `MODULES` 注册表。
-3. **唯一允许的方向性复用**：`seg → cls` 的 `fish_train` 框架包（分割与二分类共用同一套 YOLO26 实现）。不得反向依赖；改框架走跨模块 PR。
+3. **框架各自独立**：`cls` 与 `seg` 各带一份 `fish_train`（当前内容相同，但分别维护），互不 import；修 bug 需要两边各自评估是否需要同步。
 4. **模块之间只通过数据契约协作**：`underwater` 产出数据集版本 + manifest，`cls`/`seg` 在配置里引用数据路径。
 
 ### 统一接口契约

@@ -21,7 +21,7 @@ description: Use for every fish repository task that creates or changes an Issue
 
 - 模型工作统一归入“模型训练/图像识别总模块”，下设三个功能模块，**一个模块一个主文件夹、只暴露 `api.py` 接口**：`cls` 活鱼死鱼二分类（`training/modules/classification/`）、`seg` 活鱼实例分割（`training/modules/segmentation/`）、`underwater` 水下数据（`training/modules/underwater/`）。
 - **模块之间不互相 import**：跨模块动作统一由控制程序 `training/control/run.py` 调用各模块 `api.py` 完成；新增模块只在控制程序的 `MODULES` 注册表加一行。
-- 框架包（二分类模块内，seg 单向复用）：`training/modules/classification/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）、`tools/`、`tests/` 和基线配置；改动必须单独 PR 并说明对三个模块的影响。
+- 框架包（每个模块各自一份，互不引用）：`modules/classification/fish_train/`、`modules/segmentation/fish_train/`（`config.py`、`labels.py`、`engine/`、`datasets/`、`seed.py`、`envinfo.py`）、`tools/`、`tests/` 和基线配置；改动必须单独 PR 并说明对三个模块的影响。
 - 模块之间只通过数据契约协作（例如 `underwater` 产出数据集版本，`cls`/`seg` 在配置里引用路径）。
 - 初始主责只是当前迭代的协调人，不是永久职责；人员、模块和协作关系可以在 Issue 评论或新 PR 中变更。
 - 一个人可以同时参与多个模块，多个成员也可以共同维护一个模块；不设人工标注固定岗位，只登记数据来源、标签格式、版本、划分和质量检查。
